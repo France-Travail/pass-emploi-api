@@ -70,7 +70,8 @@ export function estNotifiable(suiviJob: SuiviJob): boolean {
       Planificateur.JobType.ARCHIVER_JEUNES_MIGRATION,
       Planificateur.JobType.NETTOYER_ARCHIVES_JEUNES,
       Planificateur.JobType.DECONNECTER_JEUNES_DISPOSITIF,
-      Planificateur.JobType.NOTIFIER_NOUVELLES_IMMERSIONS
+      Planificateur.JobType.NOTIFIER_NOUVELLES_IMMERSIONS,
+      Planificateur.JobType.DESARCHIVER_JEUNES_CONSEILLER
     ].includes(suiviJob.jobType)
   )
 }
