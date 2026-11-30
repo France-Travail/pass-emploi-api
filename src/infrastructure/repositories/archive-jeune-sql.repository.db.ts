@@ -193,6 +193,31 @@ export class ArchiveJeuneSqlRepository implements ArchiveJeune.Repository {
     }))
   }
 
+  async idsArchivesMigrationDuConseiller({
+    idConseiller,
+    idPopulation,
+    taille,
+    apresId
+  }: {
+    idConseiller: string
+    idPopulation: string
+    taille: number
+    apresId?: number
+  }): Promise<number[]> {
+    const archivesSql = await ArchiveJeuneSqlModel.findAll({
+      attributes: ['id'],
+      where: {
+        idConseiller,
+        idPopulation,
+        motif: ArchiveJeune.MotifSuppressionSupport.MIGRATION,
+        ...(apresId !== undefined && { id: { [Op.gt]: apresId } })
+      },
+      order: [['id', 'ASC']],
+      limit: taille
+    })
+    return archivesSql.map(({ id }) => id)
+  }
+
   async marquerIdpRevoque(idArchive: number): Promise<void> {
     await ArchiveJeuneSqlModel.update(
       { nettoyageIdp: null },

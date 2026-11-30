@@ -811,13 +811,16 @@ describe('ArchiveJeuneSqlRepository', () => {
         nettoyageIdp?: ArchiveJeune.EtapeNettoyageIdp | null
         nettoyageChat?: ArchiveJeune.EtapeNettoyageChat | null
         idPopulation?: string | null
+        idConseiller?: string
+        motif?: string
       }
     ): Promise<number> {
       const archive = await ArchiveJeuneSqlModel.create({
         idJeune,
+        idConseiller: etapes.idConseiller ?? null,
         prenom: 'John',
         nom: 'Doe',
-        motif: MotifSuppressionSupport.MIGRATION,
+        motif: etapes.motif ?? MotifSuppressionSupport.MIGRATION,
         dateArchivage: new Date('2026-10-20T09:00:00Z'),
         idAuthentification: `sub-${idJeune}`,
         idPopulation: etapes.idPopulation ?? null,
@@ -895,6 +898,60 @@ describe('ArchiveJeuneSqlRepository', () => {
 
         // Then
         expect(ids).to.deep.equal([id1])
+      })
+    })
+
+    describe('idsArchivesMigrationDuConseiller', () => {
+      const idConseiller = 'conseiller-archive'
+      const idPopulation = 'pop-migration'
+
+      it('ne renvoie que les archives au motif Migration du conseiller pour la population, triées par id', async () => {
+        // Given
+        const id1 = await creerArchive('j1', { idConseiller, idPopulation })
+        await creerArchive('j2', {
+          idConseiller: 'autre-conseiller',
+          idPopulation
+        })
+        await creerArchive('j3', {
+          idConseiller,
+          idPopulation,
+          motif: 'Support'
+        })
+        await creerArchive('j4', {
+          idConseiller,
+          idPopulation: 'autre-population'
+        })
+        const id5 = await creerArchive('j5', { idConseiller, idPopulation })
+
+        // When
+        const ids =
+          await archiveJeuneSqlRepository.idsArchivesMigrationDuConseiller({
+            idConseiller,
+            idPopulation,
+            taille: 10
+          })
+
+        // Then
+        expect(ids).to.deep.equal([id1, id5])
+      })
+
+      it('ne prend que les ids strictement supérieurs à apresId, dans la limite de la taille', async () => {
+        // Given
+        const id1 = await creerArchive('j1', { idConseiller, idPopulation })
+        const id2 = await creerArchive('j2', { idConseiller, idPopulation })
+        await creerArchive('j3', { idConseiller, idPopulation })
+
+        // When
+        const ids =
+          await archiveJeuneSqlRepository.idsArchivesMigrationDuConseiller({
+            idConseiller,
+            idPopulation,
+            taille: 1,
+            apresId: id1
+          })
+
+        // Then
+        expect(ids).to.deep.equal([id2])
       })
     })
 

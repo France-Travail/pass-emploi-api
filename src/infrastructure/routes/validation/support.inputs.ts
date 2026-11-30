@@ -33,7 +33,7 @@ export class TeleverserCsvPayload {
 export class DesarchiverJeunePayload {
   @ApiPropertyOptional({
     description:
-      'ID (en base) du conseiller auquel rattacher le jeune restauré. Requis sauf si idJeuneRecree est fourni.'
+      'Conseiller à qui rattacher le jeune. Incompatible avec idJeuneRecree.'
   })
   @IsOptional()
   @IsString()
@@ -42,12 +42,28 @@ export class DesarchiverJeunePayload {
 
   @ApiPropertyOptional({
     description:
-      'ID (en base) du compte que le jeune s’est recréé entre-temps. Sa présence bascule en mode fusion : le jeune archivé n’est pas recréé, ses données sont rattachées à ce compte (qui garde son identité, son authentification et son conseiller).'
+      "Compte que le jeune s'est recréé : les données de l'archive y sont versées. Incompatible avec idConseiller."
   })
   @IsOptional()
   @IsString()
   @IsNotEmpty()
   idJeuneRecree?: string
+}
+
+export class DesarchiverJeunesConseillerPayload {
+  @ApiProperty({
+    description: 'Email du conseiller à qui rattacher les jeunes'
+  })
+  @IsString()
+  @IsNotEmpty()
+  emailConseiller: string
+
+  @ApiProperty({
+    description: 'Population de migration qui a archivé les jeunes à tort'
+  })
+  @IsString()
+  @IsNotEmpty()
+  idPopulation: string
 }
 
 export class ChangerAgenceConseillerPayload {
