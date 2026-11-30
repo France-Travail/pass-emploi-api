@@ -1,5 +1,6 @@
 import { ConfigService } from '@nestjs/config'
 import { StubbedType, stubInterface } from '@salesforce/ts-sinon'
+import { SinonStub } from 'sinon'
 import {
   ReconcilierAgencesFTJobHandler,
   StatsReconciliationAgencesFT
@@ -49,7 +50,7 @@ describe('ReconcilierAgencesFTJobHandler', () => {
     configService =
       stubClass<ConfigService<Record<string | symbol, unknown>>>(ConfigService)
     dateService.now.returns(maintenant)
-    configService.get.returns({
+    ;(configService.get as SinonStub).returns({
       reconciliationAgencesFT: { dryRun: false }
     })
 
@@ -97,7 +98,7 @@ describe('ReconcilierAgencesFTJobHandler', () => {
 
   it("n'ecrit rien en dry-run", async () => {
     // Given
-    configService.get.returns({
+    ;(configService.get as SinonStub).returns({
       reconciliationAgencesFT: { dryRun: true }
     })
     poleEmploiClient.getAgencesFT.resolves(success([agenceFT]))

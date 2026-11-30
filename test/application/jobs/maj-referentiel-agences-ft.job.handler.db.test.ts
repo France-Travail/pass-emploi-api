@@ -1,5 +1,6 @@
 import { ConfigService } from '@nestjs/config'
 import { StubbedType, stubInterface } from '@salesforce/ts-sinon'
+import { SinonStub } from 'sinon'
 import {
   MajReferentielAgencesFTJobHandler,
   StatsMajAgencesFT
@@ -57,7 +58,7 @@ describe('MajReferentielAgencesFTJobHandler', () => {
     configService =
       stubClass<ConfigService<Record<string | symbol, unknown>>>(ConfigService)
     dateService.now.returns(uneDatetime())
-    configService.get.returns({
+    ;(configService.get as SinonStub).returns({
       majAgencesFT: {
         dryRun: false,
         pourcentageSuppressionsMax: '2',
@@ -279,7 +280,7 @@ describe('MajReferentielAgencesFTJobHandler', () => {
 
   it('calcule les stats en dry-run sans rien ecrire', async () => {
     // Given
-    configService.get.returns({
+    ;(configService.get as SinonStub).returns({
       majAgencesFT: {
         dryRun: true,
         pourcentageSuppressionsMax: '2',

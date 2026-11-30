@@ -1,4 +1,5 @@
 import { ConfigService } from '@nestjs/config'
+import { SinonStub } from 'sinon'
 import { Mail } from 'src/domain/mail'
 import { unJeune } from 'test/fixtures/jeune.fixture'
 import { expect, StubbedClass, stubClass } from 'test/utils'
@@ -14,7 +15,7 @@ describe('Mail', () => {
         stubClass<ConfigService<Record<string | symbol, unknown>>>(
           ConfigService
         )
-      configService.get.returns({
+      ;(configService.get as SinonStub).returns({
         templates: {
           conversationsNonLues: '10',
           nouveauRendezvous: '11',

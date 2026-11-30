@@ -61,10 +61,8 @@ export const getApplicationWithStubbedDependencies =
   async (): Promise<INestApplication> => {
     if (!applicationForHttpTesting) {
       sandbox = createSandbox()
-      const testingModule = await buildTestingModuleForHttpTesting(sandbox)
-        .overrideProvider(JwtService)
-        .useClass(FakeJwtService)
-        .compile()
+      const testingModule =
+        await buildTestingModuleForHttpTesting(sandbox).compile()
 
       applicationForHttpTesting = testingModule.createNestApplication()
       applicationForHttpTesting.useGlobalPipes(

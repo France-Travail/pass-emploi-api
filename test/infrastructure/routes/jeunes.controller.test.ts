@@ -1301,7 +1301,7 @@ describe('JeunesController', () => {
   })
 
   describe('PATCH /jeunes/:idJeune/plan-action/taches/:idTache', () => {
-    const idTache = '11111111-1111-1111-1111-111111111111'
+    const idTache = '11111111-1111-4111-8111-111111111111'
 
     it('transmet la déclaration au handler', async () => {
       // Given
@@ -1430,7 +1430,7 @@ describe('JeunesController', () => {
   })
 
   describe('DELETE /jeunes/:idJeune/plan-action/taches/:idTache', () => {
-    const idTache = '11111111-1111-1111-1111-111111111111'
+    const idTache = '11111111-1111-4111-8111-111111111111'
 
     it('supprime la tâche', async () => {
       // Given
