@@ -195,10 +195,12 @@ export class ArchiveJeuneSqlRepository implements ArchiveJeune.Repository {
 
   async idsArchivesMigrationDuConseiller({
     idConseiller,
+    idPopulation,
     taille,
     apresId
   }: {
     idConseiller: string
+    idPopulation: string
     taille: number
     apresId?: number
   }): Promise<number[]> {
@@ -206,6 +208,7 @@ export class ArchiveJeuneSqlRepository implements ArchiveJeune.Repository {
       attributes: ['id'],
       where: {
         idConseiller,
+        idPopulation,
         motif: ArchiveJeune.MotifSuppressionSupport.MIGRATION,
         ...(apresId !== undefined && { id: { [Op.gt]: apresId } })
       },

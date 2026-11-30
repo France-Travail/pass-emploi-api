@@ -78,6 +78,36 @@ describe('DesarchivageJeune', () => {
       })
     })
 
+    it("recrée le jeune d'une archive sans email quand c'est accepté", () => {
+      // When
+      const cible = DesarchivageJeune.choisirLaCible(
+        { ...archive, email: null },
+        [],
+        conseiller,
+        { accepterArchiveSansEmail: true }
+      )
+
+      // Then
+      expect(cible).to.deep.equal({ type: 'RECREATION' })
+    })
+
+    it("fusionne une archive sans email avec le compte imposé quand c'est accepté", () => {
+      // When
+      const cible = DesarchivageJeune.choisirLaCible(
+        { ...archive, email: null },
+        [unCompte()],
+        conseiller,
+        { accepterArchiveSansEmail: true }
+      )
+
+      // Then
+      expect(cible).to.deep.equal({
+        type: 'FUSION',
+        idJeune: 'compte-recree',
+        rattacherAuConseiller: false
+      })
+    })
+
     it('ignore quand plusieurs comptes correspondent', () => {
       // When
       const cible = DesarchivageJeune.choisirLaCible(

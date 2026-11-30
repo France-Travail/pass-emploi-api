@@ -1,8 +1,10 @@
 import { Injectable } from '@nestjs/common'
 import { Command } from '../../../building-blocks/types/command'
 import { CommandHandler } from '../../../building-blocks/types/command-handler'
+import { MauvaiseCommandeError } from '../../../building-blocks/types/domain-error'
 import {
   emptySuccess,
+  failure,
   isFailure,
   Result
 } from '../../../building-blocks/types/result'
@@ -13,7 +15,8 @@ import {
 
 export interface DesarchiverJeuneCommand extends Command {
   idArchive: number
-  emailConseiller: string
+  idConseiller?: string
+  idJeuneRecree?: string
 }
 
 @Injectable()
@@ -36,15 +39,36 @@ export class DesarchiverJeuneCommandHandler extends CommandHandler<
   async handle(
     command: DesarchiverJeuneCommand
   ): Promise<Result<DesarchivageJeuneQueryModel>> {
-    const conseillerResult = await this.desarchivageService.trouverLeConseiller(
-      command.emailConseiller
-    )
-    if (isFailure(conseillerResult)) {
-      return conseillerResult
+    if (command.idConseiller && command.idJeuneRecree) {
+      return failure(
+        new MauvaiseCommandeError(
+          'Renseigner idConseiller ou idJeuneRecree, pas les deux : le compte recréé garde son conseiller'
+        )
+      )
+    }
+    if (command.idJeuneRecree) {
+      return this.desarchivageService.fusionnerAvecLeCompte(
+        command.idArchive,
+        command.idJeuneRecree
+      )
+    }
+    if (!command.idConseiller) {
+      return failure(
+        new MauvaiseCommandeError(
+          'Renseigner idConseiller pour recréer le jeune, ou idJeuneRecree pour fusionner avec un compte existant'
+        )
+      )
+    }
+
+    const horsMigrationResult =
+      await this.desarchivageService.verifierHorsMigration(command.idConseiller)
+    if (isFailure(horsMigrationResult)) {
+      return horsMigrationResult
     }
     return this.desarchivageService.desarchiver(
       command.idArchive,
-      conseillerResult.data
+      command.idConseiller,
+      { accepterArchiveSansEmail: true }
     )
   }
 }

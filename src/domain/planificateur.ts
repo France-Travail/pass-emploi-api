@@ -178,6 +178,7 @@ export namespace Planificateur {
 
   export interface JobDesarchiverJeunesConseiller extends ContenuJobParLots {
     idConseiller: string
+    idPopulation: string
   }
 
   export interface JobNotifierNouvelleActualiteMilo {

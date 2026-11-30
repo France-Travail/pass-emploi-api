@@ -295,6 +295,7 @@ describe('SupportController', () => {
           idJeune: 'id-jeune',
           fusionAvecCompteRecree: false,
           rattacheAuConseiller: false,
+          emailRestaure: true,
           actionsRestaurees: 2,
           rendezVousRestaures: 1,
           actionsIgnoreesDoublon: 0,
@@ -310,7 +311,7 @@ describe('SupportController', () => {
         await request(app.getHttpServer())
           .post('/support/desarchiver-jeune/42')
           .set({ 'X-API-KEY': 'api-key-support' })
-          .send({ emailConseiller: 'conseiller@example.com' })
+          .send({ idJeuneRecree: 'id-recree' })
           // Then
           .expect(HttpStatus.CREATED)
           .expect(resume)
@@ -320,7 +321,8 @@ describe('SupportController', () => {
         ).to.have.been.calledOnceWithExactly(
           {
             idArchive: 42,
-            emailConseiller: 'conseiller@example.com'
+            idConseiller: undefined,
+            idJeuneRecree: 'id-recree'
           },
           Authentification.unUtilisateurSupport()
         )
@@ -337,27 +339,27 @@ describe('SupportController', () => {
         await request(app.getHttpServer())
           .post('/support/desarchiver-jeune/42')
           .set({ 'X-API-KEY': 'api-key-support' })
-          .send({ emailConseiller: 'conseiller@example.com' })
+          .send({ idConseiller: 'id-conseiller' })
           // Then
           .expect(HttpStatus.NOT_FOUND)
       })
     })
     describe('validation', () => {
-      it('rejette un emailConseiller vide', async () => {
+      it('rejette un idConseiller vide', async () => {
         // When
         await request(app.getHttpServer())
           .post('/support/desarchiver-jeune/42')
           .set({ 'X-API-KEY': 'api-key-support' })
-          .send({ emailConseiller: '' })
+          .send({ idConseiller: '' })
           // Then
           .expect(HttpStatus.BAD_REQUEST)
       })
-      it('rejette un body sans emailConseiller', async () => {
+      it('rejette un idJeuneRecree vide', async () => {
         // When
         await request(app.getHttpServer())
           .post('/support/desarchiver-jeune/42')
           .set({ 'X-API-KEY': 'api-key-support' })
-          .send({})
+          .send({ idJeuneRecree: '' })
           // Then
           .expect(HttpStatus.BAD_REQUEST)
       })
@@ -366,7 +368,7 @@ describe('SupportController', () => {
         await request(app.getHttpServer())
           .post('/support/desarchiver-jeune/abc')
           .set({ 'X-API-KEY': 'api-key-support' })
-          .send({ emailConseiller: 'conseiller@example.com' })
+          .send({ idConseiller: 'id-conseiller' })
           // Then
           .expect(HttpStatus.BAD_REQUEST)
       })
@@ -377,7 +379,7 @@ describe('SupportController', () => {
         await request(app.getHttpServer())
           .post('/support/desarchiver-jeune/42')
           .set({ 'X-API-KEY': 'api-key-inconnue' })
-          .send({ emailConseiller: 'conseiller@example.com' })
+          .send({ idConseiller: 'id-conseiller' })
           // Then
           .expect(HttpStatus.UNAUTHORIZED)
       })
@@ -396,7 +398,10 @@ describe('SupportController', () => {
         await request(app.getHttpServer())
           .post('/support/desarchiver-jeunes-conseiller')
           .set({ 'X-API-KEY': 'api-key-support' })
-          .send({ emailConseiller: 'conseiller@example.com' })
+          .send({
+            emailConseiller: 'conseiller@example.com',
+            idPopulation: 'id-population'
+          })
           // Then
           .expect(HttpStatus.CREATED)
           .expect({ idConseiller: 'conseiller-id' })
@@ -405,7 +410,8 @@ describe('SupportController', () => {
           desarchiverJeunesConseillerCommandHandler.execute
         ).to.have.been.calledOnceWithExactly(
           {
-            emailConseiller: 'conseiller@example.com'
+            emailConseiller: 'conseiller@example.com',
+            idPopulation: 'id-population'
           },
           Authentification.unUtilisateurSupport()
         )
@@ -424,7 +430,10 @@ describe('SupportController', () => {
         await request(app.getHttpServer())
           .post('/support/desarchiver-jeunes-conseiller')
           .set({ 'X-API-KEY': 'api-key-support' })
-          .send({ emailConseiller: 'inconnu@example.com' })
+          .send({
+            emailConseiller: 'inconnu@example.com',
+            idPopulation: 'id-population'
+          })
           // Then
           .expect(HttpStatus.NOT_FOUND)
       })
@@ -435,7 +444,7 @@ describe('SupportController', () => {
         await request(app.getHttpServer())
           .post('/support/desarchiver-jeunes-conseiller')
           .set({ 'X-API-KEY': 'api-key-support' })
-          .send({ emailConseiller: '' })
+          .send({ emailConseiller: '', idPopulation: 'id-population' })
           // Then
           .expect(HttpStatus.BAD_REQUEST)
       })
@@ -444,7 +453,16 @@ describe('SupportController', () => {
         await request(app.getHttpServer())
           .post('/support/desarchiver-jeunes-conseiller')
           .set({ 'X-API-KEY': 'api-key-support' })
-          .send({})
+          .send({ idPopulation: 'id-population' })
+          // Then
+          .expect(HttpStatus.BAD_REQUEST)
+      })
+      it('rejette un body sans idPopulation', async () => {
+        // When
+        await request(app.getHttpServer())
+          .post('/support/desarchiver-jeunes-conseiller')
+          .set({ 'X-API-KEY': 'api-key-support' })
+          .send({ emailConseiller: 'conseiller@example.com' })
           // Then
           .expect(HttpStatus.BAD_REQUEST)
       })
@@ -455,7 +473,10 @@ describe('SupportController', () => {
         await request(app.getHttpServer())
           .post('/support/desarchiver-jeunes-conseiller')
           .set({ 'X-API-KEY': 'api-key-inconnue' })
-          .send({ emailConseiller: 'conseiller@example.com' })
+          .send({
+            emailConseiller: 'conseiller@example.com',
+            idPopulation: 'id-population'
+          })
           // Then
           .expect(HttpStatus.UNAUTHORIZED)
       })

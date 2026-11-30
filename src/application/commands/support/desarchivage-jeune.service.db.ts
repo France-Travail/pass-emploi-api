@@ -73,6 +73,12 @@ export class DesarchivageJeuneQueryModel {
   })
   rattacheAuConseiller: boolean
 
+  @ApiProperty({
+    description:
+      "false quand le jeune recréé n'a ni email ni authentification : il ne retrouvera pas son compte à la connexion (renseigner son email en base). La réassociation se fait sur l'email transmis par l'IDP : s'il a changé depuis l'archivage, corriger aussi l'email en base."
+  })
+  emailRestaure: boolean
+
   @ApiProperty()
   actionsRestaurees: number
 
@@ -127,7 +133,7 @@ export class DesarchivageJeuneService {
   async trouverLeConseiller(email: string): Promise<Result<string>> {
     const conseillers = await ConseillerSqlModel.findAll({
       where: Sequelize.where(
-        Sequelize.fn('lower', Sequelize.col('email')),
+        Sequelize.fn('lower', Sequelize.fn('trim', Sequelize.col('email'))),
         email.trim().toLowerCase()
       )
     })
@@ -146,29 +152,94 @@ export class DesarchivageJeuneService {
     }
     const [{ id }] = conseillers
 
+    const horsMigrationResult = await this.verifierHorsMigration(id)
+    if (isFailure(horsMigrationResult)) {
+      return horsMigrationResult
+    }
+    return success(id)
+  }
+
+  async verifierHorsMigration(idConseiller: string): Promise<Result> {
     const migration =
       await this.migrationService.recupererMigrationDeLUtilisateur({
-        id,
+        id: idConseiller,
         type: Authentification.Type.CONSEILLER
       })
     if (migration) {
       return failure(
         new MauvaiseCommandeError(
-          `Le conseiller ${id} fait partie de la population de migration ${migration.idPopulation} : le retirer de la population avant de désarchiver, sinon ses jeunes resteront bloqués à la connexion`
+          `Le conseiller ${idConseiller} fait partie de la population de migration ${migration.idPopulation} : le retirer de la population avant de désarchiver, sinon ses jeunes resteront bloqués à la connexion`
         )
       )
     }
-    return success(id)
+    return emptySuccess()
   }
 
   async desarchiver(
     idArchive: number,
-    idConseiller: string
+    idConseiller: string,
+    options: { accepterArchiveSansEmail: boolean } = {
+      accepterArchiveSansEmail: false
+    }
   ): Promise<Result<DesarchivageJeuneQueryModel>> {
     const conseiller = await ConseillerSqlModel.findByPk(idConseiller)
     if (!conseiller) {
       return failure(new NonTrouveError('Conseiller', idConseiller))
     }
+    const archiveResult = await this.recupererLArchive(idArchive)
+    if (isFailure(archiveResult)) {
+      return archiveResult
+    }
+    const archive = archiveResult.data
+
+    return this.desarchiverVersLaCible(
+      archive,
+      await this.comptesExistants(archive),
+      conseiller,
+      options
+    )
+  }
+
+  async fusionnerAvecLeCompte(
+    idArchive: number,
+    idJeuneRecree: string
+  ): Promise<Result<DesarchivageJeuneQueryModel>> {
+    const archiveResult = await this.recupererLArchive(idArchive)
+    if (isFailure(archiveResult)) {
+      return archiveResult
+    }
+    const compte = await JeuneSqlModel.findByPk(idJeuneRecree, {
+      include: [ConseillerSqlModel]
+    })
+    if (!compte) {
+      return failure(new NonTrouveError('Jeune', idJeuneRecree))
+    }
+
+    if (!compte.conseiller) {
+      return failure(
+        new MauvaiseCommandeError(
+          `Le jeune ${idJeuneRecree} n'a pas de conseiller : désarchiver avec idConseiller à la place, il sera repris en accompagnement s'il a le même email que l'archive`
+        )
+      )
+    }
+
+    return this.desarchiverVersLaCible(
+      archiveResult.data,
+      [
+        {
+          id: compte.id,
+          idConseiller: compte.idConseiller ?? null,
+          structure: compte.structure
+        }
+      ],
+      compte.conseiller,
+      { accepterArchiveSansEmail: true }
+    )
+  }
+
+  private async recupererLArchive(
+    idArchive: number
+  ): Promise<Result<ArchiveJeuneSqlModel>> {
     const archive = await ArchiveJeuneSqlModel.findByPk(idArchive)
     if (!archive) {
       return failure(new NonTrouveError('ArchiveJeune', String(idArchive)))
@@ -180,14 +251,23 @@ export class DesarchivageJeuneService {
         )
       )
     }
+    return success(archive)
+  }
 
+  private async desarchiverVersLaCible(
+    archive: ArchiveJeuneSqlModel,
+    comptesExistants: DesarchivageJeune.CompteExistant[],
+    conseiller: ConseillerSqlModel,
+    options: { accepterArchiveSansEmail: boolean }
+  ): Promise<Result<DesarchivageJeuneQueryModel>> {
     const cible = DesarchivageJeune.choisirLaCible(
       {
         email: archive.email,
         structure: archive.structure as Profil.Structure
       },
-      await this.comptesExistants(archive),
-      { id: conseiller.id, structure: conseiller.structure }
+      comptesExistants,
+      { id: conseiller.id, structure: conseiller.structure },
+      options
     )
     switch (cible.type) {
       case 'IGNOREE':
@@ -419,6 +499,9 @@ export class DesarchivageJeuneService {
       idJeune,
       fusionAvecCompteRecree: !jeuneACreer,
       rattacheAuConseiller,
+      emailRestaure:
+        !jeuneACreer ||
+        Boolean(jeuneACreer.email || jeuneACreer.idAuthentification),
       actionsRestaurees: actionsARestaurer.length,
       rendezVousRestaures: rendezVousARestaurer.length,
       actionsIgnoreesDoublon: doublons.actions.size,

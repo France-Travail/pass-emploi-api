@@ -67,7 +67,8 @@ import { handleResult } from './result.handler'
 import {
   ChangerAgenceConseillerPayload,
   CreerJeuneSupportPayload,
-  DesarchivageConseillerPayload,
+  DesarchiverJeunePayload,
+  DesarchiverJeunesConseillerPayload,
   FusionnerAgencesPayload,
   LogoutJeunesPayload,
   ListerJobsQueryParams,
@@ -79,17 +80,7 @@ import {
 } from './validation/support.inputs'
 import { JeuneQueryModel } from '../../application/queries/query-models/jeunes.query-model'
 
-const REGLES_DESARCHIVAGE = `Le conseiller doit être de la même structure que l'archive, et ne plus faire partie d'une population de migration (sinon ses jeunes restaurés resteraient bloqués à la connexion).
-
-Le compte que le jeune a pu se recréer entre-temps est cherché par l'email de l'archive (casse et espaces ignorés) :
-- aucun compte : le jeune est recréé (identité, structure, dispositif, dates) et retrouvera son compte par email à sa prochaine connexion ;
-- un compte chez ce conseiller : les données de l'archive sont versées sur ce compte (fusion) ;
-- un compte sans conseiller (demandeur d'emploi ou espace candidat non accompagné) : il est repris en accompagnement par le conseiller, comme quand un conseiller FT crée un jeune déjà inscrit (dispositif du conseiller, notifications des messages et des actions réactivées), puis fusion ;
-- ignoré : compte chez un autre conseiller, dans une autre structure, plusieurs comptes, ou archive sans email.
-
-En fusion, le compte garde son identité, sa connexion, ses préférences, son plan d'action et son questionnaire. Les actions et rendez-vous déjà présents ne sont pas dupliqués, ni les favoris et recherches.
-
-Restaurés : actions et commentaires, rendez-vous individuels, favoris, recherches sauvegardées, messages du chat (texte et historique d'édition).
+const DONNEES_RESTAUREES = `Restaurés : actions et commentaires, rendez-vous individuels, favoris, recherches sauvegardées, messages du chat (texte et historique d'édition).
 Perdus : pièces jointes, offres liées et statuts de lecture des messages, inscriptions aux animations collectives, présence aux rendez-vous, qualification et rappels des actions, dates de candidature des favoris.`
 
 export class JobSummaryQueryModel {
@@ -365,20 +356,27 @@ export class SupportController {
   @ApiOperation({
     summary:
       'Désarchive un jeune archivé par erreur, via l’identifiant en base de son archive',
-    description: `Autorisé uniquement pour le support. Le jeune est rattaché au conseiller dont l'email est fourni.
+    description: `Autorisé uniquement pour le support. Deux cas :
 
-${REGLES_DESARCHIVAGE}
+- **Le jeune ne s'est pas recréé de compte** : renseigner \`idConseiller\`. Le jeune est recréé chez ce conseiller (si un compte au même email existe quand même, les données y sont versées).
+- **Le jeune s'est recréé un compte** : renseigner \`idJeuneRecree\`. Les données y sont versées, le compte garde son conseiller (refusé si le compte n'a pas de conseiller).
 
-Un cas « ignoré » renvoie une erreur 400 qui en donne la raison.`
+Renseigner les deux est refusé.
+
+${DONNEES_RESTAUREES}`
   })
   @Post('desarchiver-jeune/:idArchive')
   @ApiResponse({ type: DesarchivageJeuneQueryModel })
   async desarchiverJeune(
     @Param('idArchive', ParseIntPipe) idArchive: number,
-    @Body() payload: DesarchivageConseillerPayload
+    @Body() payload: DesarchiverJeunePayload
   ): Promise<DesarchivageJeuneQueryModel> {
     const result = await this.desarchiverJeuneCommandHandler.execute(
-      { idArchive, emailConseiller: payload.emailConseiller },
+      {
+        idArchive,
+        idConseiller: payload.idConseiller,
+        idJeuneRecree: payload.idJeuneRecree
+      },
       Authentification.unUtilisateurSupport()
     )
 
@@ -392,21 +390,27 @@ Un cas « ignoré » renvoie une erreur 400 qui en donne la raison.`
   @ApiOperation({
     summary:
       'Désarchive tous les jeunes archivés par une migration qui étaient suivis par un conseiller',
-    description: `Autorisé uniquement pour le support. Pour un conseiller archivé à tort avec une population migrée : restaure ses jeunes archivés au motif Migration et les rattache à ce conseiller.
+    description: `Autorisé uniquement pour le support. Renseigner l'email du conseiller et la population qui a archivé ses jeunes à tort. Prérequis : avoir retiré le conseiller de la population.
 
-Asynchrone : la route planifie le job DESARCHIVER_JEUNES_CONSEILLER, qui traite les archives par lots. Bilan dans le suivi du job (nbTraites, nbIgnores, nbEchecs) ; chaque archive ignorée est tracée par une ligne de log \`archive_non_desarchivee\` qui en donne la raison. Relancer est sans risque : une archive déjà restaurée retombe en fusion sans doublon.
+Pour chaque archive, le compte recréé est cherché par email :
+- aucun : le jeune est recréé chez le conseiller ;
+- chez ce conseiller ou sans conseiller : les données y sont versées ;
+- sinon (autre conseiller, plusieurs comptes, pas d'email) : ignorée, à traiter avec la route unitaire.
 
-Erreur si aucun ou plusieurs conseillers ont cet email, si le conseiller n'a aucune archive au motif Migration, ou si un désarchivage en masse est déjà en cours.
+Asynchrone (job DESARCHIVER_JEUNES_CONSEILLER) : bilan dans le suivi du job, raison de chaque archive ignorée dans le log \`archive_non_desarchivee\`. Relançable sans doublon.
 
-${REGLES_DESARCHIVAGE}`
+${DONNEES_RESTAUREES}`
   })
   @Post('desarchiver-jeunes-conseiller')
   @ApiResponse({ type: DesarchivageJeunesConseillerQueryModel })
   async desarchiverJeunesConseiller(
-    @Body() payload: DesarchivageConseillerPayload
+    @Body() payload: DesarchiverJeunesConseillerPayload
   ): Promise<DesarchivageJeunesConseillerQueryModel> {
     const result = await this.desarchiverJeunesConseillerCommandHandler.execute(
-      { emailConseiller: payload.emailConseiller },
+      {
+        emailConseiller: payload.emailConseiller,
+        idPopulation: payload.idPopulation
+      },
       Authentification.unUtilisateurSupport()
     )
 

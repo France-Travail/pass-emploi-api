@@ -216,12 +216,12 @@ describe('DesarchivageJeuneService', () => {
       )
     })
 
-    it('trouve le conseiller insensible à la casse', async () => {
+    it('trouve le conseiller insensible à la casse et aux espaces', async () => {
       // Given
       await ConseillerSqlModel.creer(
         unConseillerDto({
           id: 'conseiller-trouve',
-          email: 'conseiller@example.com'
+          email: ' Conseiller@example.com '
         })
       )
 
@@ -814,6 +814,7 @@ describe('DesarchivageJeuneService', () => {
           idJeune,
           fusionAvecCompteRecree: false,
           rattacheAuConseiller: false,
+          emailRestaure: true,
           actionsRestaurees: 1,
           rendezVousRestaures: 1,
           actionsIgnoreesDoublon: 0,
@@ -1017,6 +1018,221 @@ describe('DesarchivageJeuneService', () => {
         const jeune = await JeuneSqlModel.findByPk(idJeune)
         expect(jeune).to.be.null()
       })
+    })
+  })
+
+  describe('verifierHorsMigration', () => {
+    it('accepte un conseiller hors population de migration', async () => {
+      // When
+      const result = await service.verifierHorsMigration(idConseiller)
+
+      // Then
+      expect(isSuccess(result)).to.be.true()
+    })
+
+    it('refuse un conseiller encore dans une population de migration', async () => {
+      // Given
+      migrationService.recupererMigrationDeLUtilisateur.resolves({
+        idPopulation: 'population-migration',
+        dateActivation: uneDatetime()
+      })
+
+      // When
+      const result = await service.verifierHorsMigration(idConseiller)
+
+      // Then
+      expect(!isSuccess(result) && result.error.message).to.include(
+        'population-migration'
+      )
+    })
+  })
+
+  describe("desarchiver en acceptant l'archive sans email", () => {
+    it('recrée le jeune rattaché au conseiller', async () => {
+      // Given
+      const archive = await creerArchive({ email: null })
+
+      // When
+      const result = await service.desarchiver(archive.id, idConseiller, {
+        accepterArchiveSansEmail: true
+      })
+
+      // Then
+      expect(isSuccess(result) && result.data.fusionAvecCompteRecree).to.equal(
+        false
+      )
+      const jeune = await JeuneSqlModel.findByPk(idJeune)
+      expect(jeune?.idConseiller).to.equal(idConseiller)
+    })
+
+    it('signale que le jeune ne retrouvera pas son compte, sans email ni authentification', async () => {
+      // Given
+      const archive = await creerArchive({ email: null, nettoyageIdp: null })
+
+      // When
+      const result = await service.desarchiver(archive.id, idConseiller, {
+        accepterArchiveSansEmail: true
+      })
+
+      // Then
+      expect(isSuccess(result) && result.data.emailRestaure).to.equal(false)
+    })
+
+    it("ne signale rien quand l'authentification non révoquée est reprise", async () => {
+      // Given
+      const archive = await creerArchive({
+        email: null,
+        nettoyageIdp: 'A_REVOQUER'
+      })
+
+      // When
+      const result = await service.desarchiver(archive.id, idConseiller, {
+        accepterArchiveSansEmail: true
+      })
+
+      // Then
+      expect(isSuccess(result) && result.data.emailRestaure).to.equal(true)
+    })
+  })
+
+  describe('fusionnerAvecLeCompte', () => {
+    const idJeuneRecree = 'jeune-recree'
+    const idAutreConseiller = 'autre-conseiller'
+
+    beforeEach(async () => {
+      await ConseillerSqlModel.creer(
+        unConseillerDto({
+          id: idAutreConseiller,
+          email: 'autre.conseiller@example.com'
+        })
+      )
+    })
+
+    it('fusionne avec le compte fourni même chez un autre conseiller et avec un autre email, sans changer son conseiller', async () => {
+      // Given
+      const archive = await creerArchive()
+      await JeuneSqlModel.creer(
+        unJeuneDto({
+          id: idJeuneRecree,
+          idConseiller: idAutreConseiller,
+          structure: Core.Structure.MILO,
+          email: 'autre.email@plop.io'
+        })
+      )
+
+      // When
+      const result = await service.fusionnerAvecLeCompte(
+        archive.id,
+        idJeuneRecree
+      )
+
+      // Then
+      expect(isSuccess(result) && result.data).to.deep.include({
+        idJeune: idJeuneRecree,
+        fusionAvecCompteRecree: true,
+        rattacheAuConseiller: false
+      })
+      const compte = await JeuneSqlModel.findByPk(idJeuneRecree)
+      expect(compte?.idConseiller).to.equal(idAutreConseiller)
+      const actions = await ActionSqlModel.findAll({
+        where: { idJeune: idJeuneRecree }
+      })
+      expect(actions).to.have.length(1)
+      expect(await JeuneSqlModel.findByPk(idJeune)).to.be.null()
+    })
+
+    it('fusionne une archive sans email avec le compte fourni', async () => {
+      // Given
+      const archive = await creerArchive({ email: null })
+      await JeuneSqlModel.creer(
+        unJeuneDto({
+          id: idJeuneRecree,
+          idConseiller,
+          structure: Core.Structure.MILO
+        })
+      )
+
+      // When
+      const result = await service.fusionnerAvecLeCompte(
+        archive.id,
+        idJeuneRecree
+      )
+
+      // Then
+      expect(isSuccess(result) && result.data.idJeune).to.equal(idJeuneRecree)
+    })
+
+    it("retourne MauvaiseCommandeError quand le compte n'a pas de conseiller", async () => {
+      // Given
+      const archive = await creerArchive({
+        structure: Profil.Structure.FRANCE_TRAVAIL
+      })
+      await JeuneSqlModel.creer(
+        unJeuneDto({
+          id: idJeuneRecree,
+          idConseiller: undefined,
+          structure: Core.Structure.FT_DEMANDEUR_D_EMPLOI
+        })
+      )
+
+      // When
+      const result = await service.fusionnerAvecLeCompte(
+        archive.id,
+        idJeuneRecree
+      )
+
+      // Then
+      expect(result).to.deep.equal(
+        failure(
+          new MauvaiseCommandeError(
+            `Le jeune ${idJeuneRecree} n'a pas de conseiller : désarchiver avec idConseiller à la place, il sera repris en accompagnement s'il a le même email que l'archive`
+          )
+        )
+      )
+    })
+
+    it("retourne NonTrouveError quand le compte n'existe pas", async () => {
+      // Given
+      const archive = await creerArchive()
+
+      // When
+      const result = await service.fusionnerAvecLeCompte(
+        archive.id,
+        'inexistant'
+      )
+
+      // Then
+      expect(result).to.deep.equal(
+        failure(new NonTrouveError('Jeune', 'inexistant'))
+      )
+    })
+
+    it("retourne MauvaiseCommandeError quand le compte est d'une autre structure", async () => {
+      // Given
+      const archive = await creerArchive()
+      await JeuneSqlModel.creer(
+        unJeuneDto({
+          id: idJeuneRecree,
+          idConseiller,
+          structure: Core.Structure.POLE_EMPLOI
+        })
+      )
+
+      // When
+      const result = await service.fusionnerAvecLeCompte(
+        archive.id,
+        idJeuneRecree
+      )
+
+      // Then
+      expect(isSuccess(result)).to.be.false()
+      if (!isSuccess(result)) {
+        expect(result.error).to.be.instanceOf(MauvaiseCommandeError)
+      }
+      const actions = await ActionSqlModel.findAll({
+        where: { idJeune: idJeuneRecree }
+      })
+      expect(actions).to.have.length(0)
     })
   })
 })

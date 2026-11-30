@@ -903,35 +903,49 @@ describe('ArchiveJeuneSqlRepository', () => {
 
     describe('idsArchivesMigrationDuConseiller', () => {
       const idConseiller = 'conseiller-archive'
+      const idPopulation = 'pop-migration'
 
-      it('ne renvoie que les archives au motif Migration du conseiller, triées par id', async () => {
+      it('ne renvoie que les archives au motif Migration du conseiller pour la population, triées par id', async () => {
         // Given
-        const id1 = await creerArchive('j1', { idConseiller })
-        await creerArchive('j2', { idConseiller: 'autre-conseiller' })
-        await creerArchive('j3', { idConseiller, motif: 'Support' })
-        const id4 = await creerArchive('j4', { idConseiller })
+        const id1 = await creerArchive('j1', { idConseiller, idPopulation })
+        await creerArchive('j2', {
+          idConseiller: 'autre-conseiller',
+          idPopulation
+        })
+        await creerArchive('j3', {
+          idConseiller,
+          idPopulation,
+          motif: 'Support'
+        })
+        await creerArchive('j4', {
+          idConseiller,
+          idPopulation: 'autre-population'
+        })
+        const id5 = await creerArchive('j5', { idConseiller, idPopulation })
 
         // When
         const ids =
           await archiveJeuneSqlRepository.idsArchivesMigrationDuConseiller({
             idConseiller,
+            idPopulation,
             taille: 10
           })
 
         // Then
-        expect(ids).to.deep.equal([id1, id4])
+        expect(ids).to.deep.equal([id1, id5])
       })
 
       it('ne prend que les ids strictement supérieurs à apresId, dans la limite de la taille', async () => {
         // Given
-        const id1 = await creerArchive('j1', { idConseiller })
-        const id2 = await creerArchive('j2', { idConseiller })
-        await creerArchive('j3', { idConseiller })
+        const id1 = await creerArchive('j1', { idConseiller, idPopulation })
+        const id2 = await creerArchive('j2', { idConseiller, idPopulation })
+        await creerArchive('j3', { idConseiller, idPopulation })
 
         // When
         const ids =
           await archiveJeuneSqlRepository.idsArchivesMigrationDuConseiller({
             idConseiller,
+            idPopulation,
             taille: 1,
             apresId: id1
           })

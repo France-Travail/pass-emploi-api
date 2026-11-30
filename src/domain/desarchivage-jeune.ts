@@ -33,7 +33,8 @@ export namespace DesarchivageJeune {
   export function choisirLaCible(
     archive: Archive,
     comptesExistants: CompteExistant[],
-    conseiller: ConseillerCible
+    conseiller: ConseillerCible,
+    { accepterArchiveSansEmail } = { accepterArchiveSansEmail: false }
   ): Cible {
     if (conseiller.structure !== archive.structure) {
       return ignoree(
@@ -41,7 +42,7 @@ export namespace DesarchivageJeune {
         `Le conseiller ${conseiller.id} est de structure ${conseiller.structure}, incompatible avec l'archive (${archive.structure})`
       )
     }
-    if (!archive.email) {
+    if (!archive.email && !accepterArchiveSansEmail) {
       return ignoree(
         RaisonIgnoree.ARCHIVE_SANS_EMAIL,
         "L'archive ne contient pas d'email : impossible de vérifier si le jeune s'est recréé un compte"

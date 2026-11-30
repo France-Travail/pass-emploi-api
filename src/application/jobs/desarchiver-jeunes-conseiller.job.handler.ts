@@ -47,7 +47,12 @@ export class DesarchiverJeunesConseillerJobHandler extends JobParLotsHandler<Pla
   protected labelsDuLog(
     job: Planificateur.Job<Planificateur.JobDesarchiverJeunesConseiller>
   ): Record<string, string | string[]> | undefined {
-    return job.contenu && { conseiller_id: job.contenu.idConseiller }
+    return (
+      job.contenu && {
+        conseiller_id: job.contenu.idConseiller,
+        population_id: job.contenu.idPopulation
+      }
+    )
   }
 
   protected async recupererLot(
@@ -57,6 +62,7 @@ export class DesarchiverJeunesConseillerJobHandler extends JobParLotsHandler<Pla
     const ids =
       await this.archiveJeuneRepository.idsArchivesMigrationDuConseiller({
         idConseiller: contenu.idConseiller,
+        idPopulation: contenu.idPopulation,
         taille,
         apresId: contenu.apresId ? Number(contenu.apresId) : undefined
       })

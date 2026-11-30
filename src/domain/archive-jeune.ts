@@ -384,6 +384,7 @@ export namespace ArchiveJeune {
     }): Promise<number[]>
     idsArchivesMigrationDuConseiller(criteres: {
       idConseiller: string
+      idPopulation: string
       taille: number
       apresId?: number
     }): Promise<number[]>

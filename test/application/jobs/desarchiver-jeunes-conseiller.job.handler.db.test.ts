@@ -27,6 +27,7 @@ describe('DesarchiverJeunesConseillerJobHandler', () => {
 
   const maintenant = uneDatetime()
   const idConseiller = 'conseiller-cible'
+  const idPopulation = 'population-migration'
 
   beforeEach(async () => {
     await getDatabase().cleanPG()
@@ -56,11 +57,11 @@ describe('DesarchiverJeunesConseillerJobHandler', () => {
     return {
       dateExecution: maintenant.toJSDate(),
       type: Planificateur.JobType.DESARCHIVER_JEUNES_CONSEILLER,
-      contenu: { idConseiller, apresId }
+      contenu: { idConseiller, idPopulation, apresId }
     }
   }
 
-  it('reprend les archives du conseiller après le dernier id traité', async () => {
+  it('reprend les archives du conseiller pour la population après le dernier id traité', async () => {
     // Given
     archiveJeuneRepository.idsArchivesMigrationDuConseiller.resolves([])
 
@@ -72,6 +73,7 @@ describe('DesarchiverJeunesConseillerJobHandler', () => {
       archiveJeuneRepository.idsArchivesMigrationDuConseiller
     ).to.have.been.calledWith({
       idConseiller,
+      idPopulation,
       taille: TAILLE_LOT_DESARCHIVAGE,
       apresId: 9
     })

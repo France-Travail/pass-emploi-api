@@ -30,14 +30,40 @@ export class TeleverserCsvPayload {
   fichier: Express.Multer.File
 }
 
-export class DesarchivageConseillerPayload {
-  @ApiProperty({
+export class DesarchiverJeunePayload {
+  @ApiPropertyOptional({
     description:
-      'Email du conseiller auquel rattacher les jeunes restaurés (insensible à la casse). Erreur si aucun ou plusieurs conseillers ont cet email.'
+      'Conseiller à qui rattacher le jeune. Incompatible avec idJeuneRecree.'
+  })
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  idConseiller?: string
+
+  @ApiPropertyOptional({
+    description:
+      "Compte que le jeune s'est recréé : les données de l'archive y sont versées. Incompatible avec idConseiller."
+  })
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  idJeuneRecree?: string
+}
+
+export class DesarchiverJeunesConseillerPayload {
+  @ApiProperty({
+    description: 'Email du conseiller à qui rattacher les jeunes'
   })
   @IsString()
   @IsNotEmpty()
   emailConseiller: string
+
+  @ApiProperty({
+    description: 'Population de migration qui a archivé les jeunes à tort'
+  })
+  @IsString()
+  @IsNotEmpty()
+  idPopulation: string
 }
 
 export class ChangerAgenceConseillerPayload {

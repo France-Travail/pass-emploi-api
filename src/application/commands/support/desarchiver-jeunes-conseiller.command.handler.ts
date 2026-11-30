@@ -23,6 +23,7 @@ import { DesarchivageJeuneService } from './desarchivage-jeune.service.db'
 
 export interface DesarchiverJeunesConseillerCommand extends Command {
   emailConseiller: string
+  idPopulation: string
 }
 
 export class DesarchivageJeunesConseillerQueryModel {
@@ -68,12 +69,13 @@ export class DesarchiverJeunesConseillerCommandHandler extends CommandHandler<
     const [premiereArchive] =
       await this.archiveJeuneRepository.idsArchivesMigrationDuConseiller({
         idConseiller,
+        idPopulation: command.idPopulation,
         taille: 1
       })
     if (premiereArchive === undefined) {
       return failure(
         new MauvaiseCommandeError(
-          `Aucune archive au motif Migration pour le conseiller ${idConseiller}`
+          `Aucune archive de la population ${command.idPopulation} pour le conseiller ${idConseiller} (${command.emailConseiller}) : vérifier l'email du conseiller et l'id de la population`
         )
       )
     }
@@ -94,7 +96,7 @@ export class DesarchiverJeunesConseillerCommandHandler extends CommandHandler<
       {
         dateExecution: this.dateService.nowJs(),
         type: Planificateur.JobType.DESARCHIVER_JEUNES_CONSEILLER,
-        contenu: { idConseiller }
+        contenu: { idConseiller, idPopulation: command.idPopulation }
       }
     )
     return success({ idConseiller })

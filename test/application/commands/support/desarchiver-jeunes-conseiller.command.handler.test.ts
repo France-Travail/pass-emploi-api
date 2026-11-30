@@ -58,7 +58,8 @@ describe('DesarchiverJeunesConseillerCommandHandler', () => {
 
       // When
       const result = await handler.handle({
-        emailConseiller: 'inconnu@example.com'
+        emailConseiller: 'inconnu@example.com',
+        idPopulation: 'population-id'
       })
 
       // Then
@@ -69,7 +70,7 @@ describe('DesarchiverJeunesConseillerCommandHandler', () => {
       expect(planificateurRepository.ajouterJob).not.to.have.been.called()
     })
 
-    it("retourne MauvaiseCommandeError quand aucune archive Migration n'existe pour le conseiller", async () => {
+    it("retourne MauvaiseCommandeError quand le conseiller n'a aucune archive de la population", async () => {
       // Given
       const idConseiller = 'conseiller-id'
 
@@ -78,26 +79,31 @@ describe('DesarchiverJeunesConseillerCommandHandler', () => {
         .resolves(success(idConseiller))
 
       archiveJeuneRepository.idsArchivesMigrationDuConseiller
-        .withArgs({ idConseiller: 'conseiller-id', taille: 1 })
+        .withArgs({
+          idConseiller: 'conseiller-id',
+          idPopulation: 'population-id',
+          taille: 1
+        })
         .resolves([])
 
       // When
       const result = await handler.handle({
-        emailConseiller: 'conseiller@example.com'
+        emailConseiller: 'conseiller@example.com',
+        idPopulation: 'population-id'
       })
 
       // Then
       expect(result).to.deep.equal(
         failure(
           new MauvaiseCommandeError(
-            'Aucune archive au motif Migration pour le conseiller conseiller-id'
+            "Aucune archive de la population population-id pour le conseiller conseiller-id (conseiller@example.com) : vérifier l'email du conseiller et l'id de la population"
           )
         )
       )
       expect(planificateurRepository.ajouterJob).not.to.have.been.called()
     })
 
-    it("planifie le job de désarchivage avec l'idConseiller", async () => {
+    it("planifie le job de désarchivage avec l'idConseiller et l'idPopulation", async () => {
       // Given
       const idConseiller = 'conseiller-id'
 
@@ -106,12 +112,17 @@ describe('DesarchiverJeunesConseillerCommandHandler', () => {
         .resolves(success(idConseiller))
 
       archiveJeuneRepository.idsArchivesMigrationDuConseiller
-        .withArgs({ idConseiller: 'conseiller-id', taille: 1 })
+        .withArgs({
+          idConseiller: 'conseiller-id',
+          idPopulation: 'population-id',
+          taille: 1
+        })
         .resolves([123])
 
       // When
       const result = await handler.handle({
-        emailConseiller: 'conseiller@example.com'
+        emailConseiller: 'conseiller@example.com',
+        idPopulation: 'population-id'
       })
 
       // Then
@@ -124,7 +135,10 @@ describe('DesarchiverJeunesConseillerCommandHandler', () => {
       ).to.have.been.calledOnceWithExactly({
         dateExecution: maintenant,
         type: Planificateur.JobType.DESARCHIVER_JEUNES_CONSEILLER,
-        contenu: { idConseiller: 'conseiller-id' }
+        contenu: {
+          idConseiller: 'conseiller-id',
+          idPopulation: 'population-id'
+        }
       })
     })
 
@@ -138,7 +152,8 @@ describe('DesarchiverJeunesConseillerCommandHandler', () => {
 
       // When
       const result = await handler.handle({
-        emailConseiller: 'conseiller@example.com'
+        emailConseiller: 'conseiller@example.com',
+        idPopulation: 'population-id'
       })
 
       // Then
