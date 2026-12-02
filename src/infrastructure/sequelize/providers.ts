@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common'
 import { ConfigService } from '@nestjs/config'
 import { Sequelize } from 'sequelize-typescript'
-import { TIMEOUT_REQUETE_HTTP_MS } from '../../config/configuration'
+import { TIMEOUT_REQUETE_SQL_WEB_MS } from '../../config/configuration'
 import { buildError } from '../../utils/logger.module'
 import { sqlModels } from './models'
 import { activerTransactionsImplicites } from './transactions-implicites'
@@ -19,7 +19,7 @@ export function construireDialectOptions(
   // statement_timeout fait annuler la requête par Postgres ; query_timeout
   // ne fait que l'abandonner côté Node, elle continue alors de tourner en base.
   if (estUnProcessWeb(configService)) {
-    dialectOptions.statement_timeout = TIMEOUT_REQUETE_HTTP_MS
+    dialectOptions.statement_timeout = TIMEOUT_REQUETE_SQL_WEB_MS
   }
   return dialectOptions
 }
