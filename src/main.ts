@@ -45,7 +45,8 @@ async function bootstrap(): Promise<void> {
     app.use(compression())
     useSwagger(appConfig, app)
     app.use(helmet())
-    app.enableCors()
+    // Retry-After n'est pas un header lisible par défaut en cross-origin (gestion des 429 coté clients)
+    app.enableCors({ exposedHeaders: ['Retry-After'] })
     app.useGlobalInterceptors(new ContextInterceptor(context))
     app.useGlobalPipes(
       new ValidationPipe({
