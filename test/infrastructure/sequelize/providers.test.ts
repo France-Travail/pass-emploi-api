@@ -1,10 +1,13 @@
 import { ConfigService } from '@nestjs/config'
-import { TIMEOUT_REQUETE_HTTP_MS } from '../../../src/config/configuration'
+import {
+  TIMEOUT_REQUETE_HTTP_MS,
+  TIMEOUT_REQUETE_SQL_WEB_MS
+} from '../../../src/config/configuration'
 import { construireDialectOptions } from '../../../src/infrastructure/sequelize/providers'
 import { expect } from '../../utils'
 
 describe('construireDialectOptions', () => {
-  it('aligne le statement_timeout du process web sur le timeout HTTP', () => {
+  it('annule la requête SQL du process web avant le timeout HTTP, pour que l’erreur parte avant la coupure de la socket', () => {
     // Given
     const configService = new ConfigService({
       environment: 'prod',
@@ -18,8 +21,9 @@ describe('construireDialectOptions', () => {
 
     // Then
     expect(dialectOptions).to.deep.equal({
-      statement_timeout: TIMEOUT_REQUETE_HTTP_MS
+      statement_timeout: TIMEOUT_REQUETE_SQL_WEB_MS
     })
+    expect(TIMEOUT_REQUETE_SQL_WEB_MS).to.be.below(TIMEOUT_REQUETE_HTTP_MS)
   })
 
   it("n'impose aucun statement_timeout au worker, même sans IS_WEB=false", () => {
@@ -69,7 +73,7 @@ describe('construireDialectOptions', () => {
     // Then
     expect(dialectOptions).to.deep.equal({
       ssl: { require: true, rejectUnauthorized: false },
-      statement_timeout: TIMEOUT_REQUETE_HTTP_MS
+      statement_timeout: TIMEOUT_REQUETE_SQL_WEB_MS
     })
   })
 })
