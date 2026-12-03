@@ -64,6 +64,8 @@ export class GetActionsConseillerV2QueryHandler extends QueryHandler<
 
     switch (query.aQualifier) {
       case true:
+        // Filtre identique au WHERE de l'index partiel action_a_qualifier_idx :
+        // s'en écarter fait perdre l'index, et la requête relit tout le portefeuille.
         whereClause = {
           statut: Action.Statut.TERMINEE,
           heuresQualifiees: null
