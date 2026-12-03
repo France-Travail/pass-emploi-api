@@ -201,7 +201,6 @@
     "@nestjs/swagger/js-yaml": ">=5.2.2",
     "multer": ">=2.3.0",
     "tar": ">=7.5.21",
-    "fast-xml-parser": ">=5.7.0",
     "protobufjs": ">=7.6.5 <8",
     "ip-address": ">=10.1.1",
     "@tootallnate/once": ">=2.0.1 <3",
@@ -212,7 +211,6 @@
     "lodash": ">=4.18.0",
     "nanoid": ">=3.3.18 <4",
     "js-cookie": "^3.0.7",
-    "websocket-driver": ">=0.7.5",
     "node-jq": ">=6.3.1"
   },
   "mocha": {
