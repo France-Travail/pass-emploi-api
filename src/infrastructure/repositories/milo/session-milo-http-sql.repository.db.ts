@@ -1,6 +1,7 @@
-import { Injectable, Logger } from '@nestjs/common'
+import { Inject, Injectable, Logger } from '@nestjs/common'
 import * as APM from 'elastic-apm-node'
 import { DateTime } from 'luxon'
+import { QueryTypes, Sequelize } from 'sequelize'
 import {
   emptySuccess,
   failure,
@@ -35,6 +36,7 @@ import { MiloClient } from '../../clients/milo/milo-client'
 import { getAPMInstance } from '../../monitoring/apm.init'
 import { JeuneSqlModel } from '../../sequelize/models/jeune.sql-model'
 import { SessionMiloSqlModel } from '../../sequelize/models/session-milo.sql-model'
+import { SequelizeInjectionToken } from '../../sequelize/providers'
 import { DateService } from '../../../utils/date-service'
 import { resoudreDateMilo } from '../../../utils/milo-date'
 
@@ -46,7 +48,8 @@ export class SessionMiloHttpSqlRepository implements SessionMilo.Repository {
   constructor(
     private readonly miloClient: MiloClient,
     // FIXME c'est pas au repo de faire ça mais au command-handler
-    private planificateurService: PlanificateurService
+    private planificateurService: PlanificateurService,
+    @Inject(SequelizeInjectionToken) private readonly sequelize: Sequelize
   ) {
     this.logger = new Logger('SessionMiloHttpSqlRepository')
     this.apmService = getAPMInstance()
@@ -277,6 +280,50 @@ export class SessionMiloHttpSqlRepository implements SessionMilo.Repository {
     if (isFailure(resultInscription)) return resultInscription
 
     return emptySuccess()
+  }
+
+  async clore(
+    idsSessions: string[],
+    idStructureMilo: string,
+    {
+      dateCloture,
+      dateModification
+    }: { dateCloture: Date; dateModification: DateTime }
+  ): Promise<{ nombreSessionsCloses: number; nombreSessionsCreees: number }> {
+    const dateModificationSql = dateModification.toSQL()
+    const idsSessionsUniques = Array.from(new Set(idsSessions))
+
+    const [sessionsCloses, nombreSessionsCloses] = (await this.sequelize.query(
+      `
+        INSERT INTO session_milo (id, date_premiere_configuration, date_modification, date_cloture, id_structure_milo)
+        VALUES :values
+        ON CONFLICT (id) DO UPDATE
+            SET date_modification = :dateModification, date_cloture = :dateCloture
+            WHERE session_milo.date_cloture IS NULL
+        RETURNING date_premiere_configuration as datepremiereconfiguration;
+      `,
+      {
+        replacements: {
+          values: idsSessionsUniques.map(id => [
+            id,
+            dateModificationSql,
+            dateModificationSql,
+            dateCloture,
+            idStructureMilo
+          ]),
+          dateModification: dateModificationSql,
+          dateCloture
+        },
+        type: QueryTypes.RAW
+      }
+    )) as [Array<{ datepremiereconfiguration: Date }>, number]
+
+    const nombreSessionsCreees = sessionsCloses.filter(
+      ({ datepremiereconfiguration }) =>
+        datepremiereconfiguration.getTime() === dateModification.toMillis()
+    ).length
+
+    return { nombreSessionsCloses, nombreSessionsCreees }
   }
 
   private async inscrireEtNotifier(
