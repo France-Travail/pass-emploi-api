@@ -127,21 +127,4 @@ describe('Action', () => {
       expect(isSuccess(result)).to.be.true
     })
   })
-
-  describe('estARappeler', () => {
-    it('rappelle les actions pas commencées ou en cours', () => {
-      expect(
-        Action.estARappeler(uneAction({ statut: Action.Statut.PAS_COMMENCEE }))
-      ).to.be.true
-      expect(Action.estARappeler(uneAction({ statut: Action.Statut.EN_COURS })))
-        .to.be.true
-    })
-
-    it('ne rappelle pas les actions terminées ou annulées', () => {
-      expect(Action.estARappeler(uneAction({ statut: Action.Statut.TERMINEE })))
-        .to.be.false
-      expect(Action.estARappeler(uneAction({ statut: Action.Statut.ANNULEE })))
-        .to.be.false
-    })
-  })
 })

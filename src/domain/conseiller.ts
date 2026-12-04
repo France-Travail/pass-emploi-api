@@ -1,13 +1,7 @@
-export const ConseillerRepositoryToken = 'Conseiller.Repository'
-
+// Le conseiller suit un portefeuille de jeunes (Jeune.idConseiller) : c'est ce lien
+// qui lui donne accès à leurs actions.
 export interface Conseiller {
   id: string
   prenom: string
   nom: string
-}
-
-export namespace Conseiller {
-  export interface Repository {
-    get(id: string): Promise<Conseiller | undefined>
-  }
 }

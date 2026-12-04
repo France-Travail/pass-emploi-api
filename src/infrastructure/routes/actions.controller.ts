@@ -16,7 +16,7 @@ import { GetActionQueryHandler } from '../../application/queries/get-action.quer
 import { GetActionsJeuneQueryHandler } from '../../application/queries/get-actions-jeune.query.handler'
 import { ActionQueryModel } from '../../application/queries/query-models/action.query-model'
 import { Utilisateur } from '../../domain/utilisateur'
-import { UtilisateurConnecte } from '../auth/authentification.guard'
+import { UtilisateurConnecte } from '../auth/oidc.auth-guard'
 import { handleResult } from './result.handler'
 import {
   CreerActionPayload,

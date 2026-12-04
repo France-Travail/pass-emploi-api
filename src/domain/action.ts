@@ -32,10 +32,19 @@ export namespace Action {
     ANNULEE = 'ANNULEE'
   }
 
+  // Actions encore à réaliser : les seules qui valent un rappel au jeune.
+  export const STATUTS_OUVERTS: readonly Statut[] = [
+    Statut.PAS_COMMENCEE,
+    Statut.EN_COURS
+  ]
+
   export interface Repository {
     get(id: string): Promise<Action | undefined>
     findAllByJeune(idJeune: string): Promise<Action[]>
-    findAllAvecEcheanceEntre(debut: DateTime, fin: DateTime): Promise<Action[]>
+    findAllOuvertesAvecEcheanceEntre(
+      debut: DateTime,
+      fin: DateTime
+    ): Promise<Action[]>
     save(action: Action): Promise<void>
     delete(id: string): Promise<void>
   }
@@ -107,13 +116,5 @@ export namespace Action {
       )
     }
     return emptySuccess()
-  }
-
-  // Seules les actions encore ouvertes valent un rappel au jeune.
-  export function estARappeler(action: Action): boolean {
-    return (
-      action.statut === Statut.PAS_COMMENCEE ||
-      action.statut === Statut.EN_COURS
-    )
   }
 }

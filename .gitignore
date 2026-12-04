@@ -4,3 +4,4 @@
 !/.yarn/releases
 *.log
 .DS_Store
+.env

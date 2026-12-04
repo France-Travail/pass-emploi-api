@@ -10,11 +10,13 @@ import {
 export interface RapportRappelsActions {
   nbActionsARappeler: number
   nbRappelsEnvoyes: number
+  nbJeunesSansToken: number
+  nbTokensInvalides: number
   nbErreurs: number
 }
 
 // Job du worker : la veille de l'échéance, rappelle au jeune chaque action encore ouverte.
-// Le déclenchement (cron) est en infrastructure : ce handler ne sait pas quand il tourne.
+// Le déclenchement (cron Bull) est en infrastructure : ce handler ne sait pas quand il tourne.
 @Injectable()
 export class NotifierRappelsActionsJobHandler {
   private readonly logger = new Logger('NotifierRappelsActionsJobHandler')
@@ -31,24 +33,25 @@ export class NotifierRappelsActionsJobHandler {
 
   async handle(): Promise<RapportRappelsActions> {
     const demain = this.dateService.now().plus({ days: 1 })
-    const actionsAEcheanceDemain =
-      await this.actionRepository.findAllAvecEcheanceEntre(
+    const actions =
+      await this.actionRepository.findAllOuvertesAvecEcheanceEntre(
         demain.startOf('day'),
         demain.endOf('day')
       )
-    const actionsARappeler = actionsAEcheanceDemain.filter(Action.estARappeler)
 
-    let nbRappelsEnvoyes = 0
-    let nbErreurs = 0
-    for (const action of actionsARappeler) {
-      // Un échec d'envoi n'interrompt pas le lot : les autres jeunes sont quand même notifiés.
+    const rapport: RapportRappelsActions = {
+      nbActionsARappeler: actions.length,
+      nbRappelsEnvoyes: 0,
+      nbJeunesSansToken: 0,
+      nbTokensInvalides: 0,
+      nbErreurs: 0
+    }
+    for (const action of actions) {
+      // Un échec n'interrompt pas le lot : les autres jeunes sont quand même notifiés.
       try {
-        const jeune = await this.jeuneRepository.get(action.idJeune)
-        if (!jeune) throw new Error(`Jeune ${action.idJeune} introuvable`)
-        await this.notificationService.envoyerRappelAction(jeune, action)
-        nbRappelsEnvoyes++
+        await this.rappeler(action, rapport)
       } catch (e) {
-        nbErreurs++
+        rapport.nbErreurs++
         this.logger.error(
           `Rappel de l'action ${action.id} en échec`,
           e instanceof Error ? e.stack : String(e)
@@ -56,12 +59,34 @@ export class NotifierRappelsActionsJobHandler {
       }
     }
 
-    const rapport = {
-      nbActionsARappeler: actionsARappeler.length,
-      nbRappelsEnvoyes,
-      nbErreurs
-    }
     this.logger.log(rapport)
     return rapport
+  }
+
+  private async rappeler(
+    action: Action,
+    rapport: RapportRappelsActions
+  ): Promise<void> {
+    const jeune = await this.jeuneRepository.get(action.idJeune)
+    if (!jeune?.pushNotificationToken) {
+      rapport.nbJeunesSansToken++
+      return
+    }
+
+    const resultat = await this.notificationService.envoyer(
+      Notification.creerRappelAction(jeune.pushNotificationToken, action)
+    )
+    switch (resultat) {
+      case Notification.ResultatEnvoi.ENVOYEE:
+        rapport.nbRappelsEnvoyes++
+        break
+      case Notification.ResultatEnvoi.TOKEN_INVALIDE:
+        rapport.nbTokensInvalides++
+        await this.jeuneRepository.save(Jeune.supprimerPushToken(jeune))
+        break
+      case Notification.ResultatEnvoi.ERREUR:
+        rapport.nbErreurs++
+        break
+    }
   }
 }

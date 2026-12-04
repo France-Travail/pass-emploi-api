@@ -21,7 +21,7 @@ export const unJeune = (surcharges: Partial<Jeune> = {}): Jeune => ({
 })
 
 export const uneAction = (surcharges: Partial<Action> = {}): Action => ({
-  id: 'action-1',
+  id: '6f1c2d3e-0000-4000-8000-000000000001',
   idJeune: 'jeune-1',
   contenu: 'Mettre à jour mon CV',
   statut: Action.Statut.PAS_COMMENCEE,

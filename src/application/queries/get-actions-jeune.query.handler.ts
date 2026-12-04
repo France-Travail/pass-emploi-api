@@ -39,11 +39,8 @@ export class GetActionsJeuneQueryHandler extends QueryHandler<
   protected async handle(
     query: GetActionsJeuneQuery
   ): Promise<Result<ActionQueryModel[]>> {
+    // Le repository renvoie les actions triées par échéance.
     const actions = await this.actionRepository.findAllByJeune(query.idJeune)
-    return success(
-      actions
-        .sort((a, b) => a.dateEcheance.toMillis() - b.dateEcheance.toMillis())
-        .map(toActionQueryModel)
-    )
+    return success(actions.map(toActionQueryModel))
   }
 }
