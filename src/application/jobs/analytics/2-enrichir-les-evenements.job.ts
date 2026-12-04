@@ -22,6 +22,7 @@ import {
  * @see docs/ANALYTICS.md#2-enrichir-les-evenementsjobts
  * @analytics.after CHARGER_EVENEMENTS_ANALYTICS
  * @analytics.before CHARGER_LES_VUES_ANALYTICS (lundi)
+ * @analytics.before CHARGER_LES_VUES_MENSUELLES_ANALYTICS
  * @analytics.tables_out evenement_engagement (semaine, jour, géo)
  */
 @Injectable()
@@ -65,6 +66,15 @@ export class EnrichirEvenementsJobHandler extends JobHandler {
         }
         await this.planificateurRepository.ajouterJob(jobCalculerLesVues)
       }
+
+      const jobCalculerLesVuesMensuelles: Planificateur.Job<void> = {
+        dateExecution: this.dateService.nowJs(),
+        type: Planificateur.JobType.CHARGER_LES_VUES_MENSUELLES_ANALYTICS,
+        contenu: undefined
+      }
+      await this.planificateurRepository.ajouterJob(
+        jobCalculerLesVuesMensuelles
+      )
     } catch (e) {
       erreur = e
       this.logger.error(e)

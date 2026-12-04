@@ -4,6 +4,9 @@ export const ANALYTICS_FCT_DEMARCHES_IA_TABLE_NAME =
   'analytics_fonctionnalites_demarches_ia'
 export const ANALYTICS_FCT_MIGRATION_TABLE_NAME =
   'analytics_fonctionnalites_migration'
+export const ANALYTICS_UTILISATEURS_MENSUELS_TABLE_NAME =
+  'analytics_utilisateurs_mensuels'
+export const ANALYTICS_AE_MENSUELS_TABLE_NAME = 'analytics_ae_mensuels'
 
 const TABLES_ANALYTICS = [
   'analytics_fonctionnalites',
@@ -108,6 +111,35 @@ export async function migrate(connexion: Sequelize): Promise<void> {
         nb_actifs_4_semaines_sur_6                          integer
     );
 `)
+
+  await connexion.query(`
+    CREATE TABLE IF NOT EXISTS ${ANALYTICS_UTILISATEURS_MENSUELS_TABLE_NAME}
+    (
+      mois             date,
+      id_utilisateur   varchar,
+      type_utilisateur varchar,
+      structure        varchar,
+      dispositif       varchar,
+      nb_ae            integer,
+      nb_jours         integer,
+      codes            varchar[]
+    );
+    create index if not exists ${ANALYTICS_UTILISATEURS_MENSUELS_TABLE_NAME}_mois_index on ${ANALYTICS_UTILISATEURS_MENSUELS_TABLE_NAME} (mois);
+  `)
+
+  await connexion.query(`
+    CREATE TABLE IF NOT EXISTS ${ANALYTICS_AE_MENSUELS_TABLE_NAME}
+    (
+      mois             date,
+      structure        varchar,
+      dispositif       varchar,
+      type_utilisateur varchar,
+      code             varchar,
+      nb_ae            integer,
+      nb_utilisateurs  integer
+    );
+    create index if not exists ${ANALYTICS_AE_MENSUELS_TABLE_NAME}_mois_index on ${ANALYTICS_AE_MENSUELS_TABLE_NAME} (mois);
+  `)
 
   // Maille dispositif ajoutée après coup : les tables existent déjà en analytics.
   for (const table of TABLES_ANALYTICS) {

@@ -171,10 +171,12 @@ import { NettoyerEvenementsChargesAnalyticsJobHandler } from './application/jobs
 import { EnrichirEvenementsJobHandler } from './application/jobs/analytics/2-enrichir-les-evenements.job'
 import { ChargerLesPopulationsJobHandler } from './application/jobs/analytics/0bis-charger-les-populations.job'
 import { ChargerLesVuesJobHandler } from './application/jobs/analytics/3-charger-les-vues.job'
+import { ChargerLesVuesMensuellesJobHandler } from './application/jobs/analytics/3bis-charger-les-vues-mensuelles.job'
 import { CreerTablesAEAnnuellesJobHandler } from './application/jobs/analytics/creer-tables-ae-annuelles'
 import { CreerVueAEMensuelleJobHandler } from './application/jobs/analytics/creer-vue-ae-mensuelle'
 import { InitialiserLesVuesSurLaDerniereAnneeJobHandler } from './application/jobs/analytics/initialiser-les-vues-derniere-annee.job'
 import { InitialiserLaVueDemarchesIAJobHandler } from './application/jobs/analytics/initialiser-la-vue-demarches-ia.job'
+import { InitialiserLesVuesMensuellesJobHandler } from './application/jobs/analytics/initialiser-les-vues-mensuelles.job'
 import { InitialiserLesVuesJobHandler } from './application/jobs/analytics/initialiser-les-vues.job'
 import { CloreSessionsJobHandler } from './application/jobs/clore-sessions.job.handler.db'
 import { EnvoyerEmailsMessagesConseillersJobHandler } from './application/jobs/envoyer-emails-messages-conseillers.job.handler'
@@ -1102,9 +1104,11 @@ export const JobHandlerProviders = [
   EnrichirEvenementsJobHandler,
   ChargerLesPopulationsJobHandler,
   ChargerLesVuesJobHandler,
+  ChargerLesVuesMensuellesJobHandler,
   InitialiserLesVuesJobHandler,
   InitialiserLesVuesSurLaDerniereAnneeJobHandler,
   InitialiserLaVueDemarchesIAJobHandler,
+  InitialiserLesVuesMensuellesJobHandler,
   CreerTablesAEAnnuellesJobHandler,
   CreerVueAEMensuelleJobHandler,
   QualifierActionsJobHandler,
