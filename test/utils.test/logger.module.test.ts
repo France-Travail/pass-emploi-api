@@ -279,8 +279,39 @@ describe('logger.module — pinoHttpOptions', () => {
           'user-agent': 'Mozilla',
           'x-real-ip': '1.2.3.4',
           'x-platform': 'ios'
+        },
+        client_ip: '1.2.3.4'
+      })
+    })
+
+    it("pose l'IP client lue dans Forwarded plutôt que x-real-ip", () => {
+      const serialized = pinoSerializers.req({
+        id: 'rid',
+        method: 'GET',
+        url: '/x',
+        query: {},
+        headers: {
+          forwarded: 'for=86.195.150.131',
+          'x-real-ip': '95.111.137.7'
         }
       })
+      expect(serialized.client_ip).to.equal('86.195.150.131')
+    })
+
+    it("se replie sur l'adresse distante sans Forwarded ni x-real-ip", () => {
+      const serialized = pinoSerializers.req({
+        id: 'rid',
+        method: 'GET',
+        url: '/x',
+        query: {},
+        headers: {},
+        remoteAddress: '10.0.0.1'
+      })
+      expect(serialized.client_ip).to.equal('10.0.0.1')
+    })
+
+    it("est branché sur pino-http, sinon les logs de requête n'ont ni client_ip ni whitelist", () => {
+      expect(pinoHttpOptions.serializers.req).to.equal(pinoSerializers.req)
     })
   })
 

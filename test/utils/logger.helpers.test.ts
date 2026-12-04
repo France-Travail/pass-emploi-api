@@ -9,7 +9,6 @@ import {
 import {
   aplatirErreursDeValidation,
   customLogLevel,
-  pinoSerializers,
   serializeBodyForLog,
   toEcsError
 } from '../../src/utils/logger.helpers'
@@ -120,41 +119,6 @@ describe('logger.helpers', () => {
       expect(body).to.equal(
         '{"jetonConnecte":"[Redacted]","plan":{"id":"id-plan"}}'
       )
-    })
-  })
-
-  describe('pinoSerializers.req', () => {
-    it("ajoute l'IP client résolue depuis Forwarded", () => {
-      // When
-      const req = pinoSerializers.req({
-        id: 'id-requete',
-        method: 'GET',
-        url: '/jeunes',
-        query: {},
-        headers: {
-          forwarded: 'for=86.195.150.131',
-          'x-real-ip': '95.111.137.7'
-        },
-        remoteAddress: '10.0.0.1'
-      })
-
-      // Then
-      expect(req.client_ip).to.equal('86.195.150.131')
-    })
-
-    it("se replie sur l'adresse distante sans Forwarded ni x-real-ip", () => {
-      // When
-      const req = pinoSerializers.req({
-        id: 'id-requete',
-        method: 'GET',
-        url: '/jeunes',
-        query: {},
-        headers: {},
-        remoteAddress: '10.0.0.1'
-      })
-
-      // Then
-      expect(req.client_ip).to.equal('10.0.0.1')
     })
   })
 

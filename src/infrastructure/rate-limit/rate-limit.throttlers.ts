@@ -52,7 +52,7 @@ export function creerThrottlers(config: RateLimitConfig): ThrottlerOptions[] {
 
 export function ipDuClient(context: ExecutionContext): string {
   const req = context.switchToHttp().getRequest<IncomingMessage>()
-  return resoudreIpClient(req.headers, req.socket.remoteAddress)
+  return resoudreIpClient(req.headers, req.socket.remoteAddress) ?? ''
 }
 
 export function nomDuThrottler(cle: string): string {
