@@ -1,40 +1,33 @@
 import { isIP } from 'node:net'
 
-export interface RequeteAvecIp {
-  headers: { [key: string]: string | string[] | undefined }
-  socket: { remoteAddress?: string }
-}
+type EnTetes = { [key: string]: string | string[] | undefined }
 
 export function resoudreIpClient(
-  req: RequeteAvecIp,
-  depuisForwarded: boolean
+  enTetes: EnTetes,
+  adresseSocket?: string
 ): string {
-  if (!depuisForwarded) {
-    return (
-      (req.headers['x-real-ip'] as string | undefined) ??
-      req.socket.remoteAddress!
-    )
-  }
-
-  const forwarded = req.headers['forwarded'] as string | undefined
-  if (forwarded) {
-    const premiereEntree = forwarded.split(',')[0].trim()
-    const forParam = premiereEntree
-      .split(';')
-      .find(param => param.trim().toLowerCase().startsWith('for='))
-    if (forParam) {
-      const valeur = forParam.split('=', 2)[1].trim()
-      const ipExtrait = extraireIpDepuisFor(valeur)
-      if (ipExtrait && estIpValide(ipExtrait)) {
-        return ipExtrait
-      }
-    }
-  }
-
   return (
-    (req.headers['x-real-ip'] as string | undefined) ??
-    req.socket.remoteAddress!
+    ipDepuisForwarded(enTetes['forwarded']) ??
+    (enTetes['x-real-ip'] as string | undefined) ??
+    adresseSocket ??
+    ''
   )
+}
+
+function ipDepuisForwarded(
+  forwarded: string | string[] | undefined
+): string | undefined {
+  if (typeof forwarded !== 'string') return undefined
+
+  const premiereEntree = forwarded.split(',')[0]
+  const parametreFor = premiereEntree
+    .split(';')
+    .map(parametre => parametre.trim())
+    .find(parametre => parametre.toLowerCase().startsWith('for='))
+  if (!parametreFor) return undefined
+
+  const ip = extraireIpDepuisFor(parametreFor.slice('for='.length).trim())
+  return ip && estIpValide(ip) ? ip : undefined
 }
 
 function extraireIpDepuisFor(valeur: string): string | undefined {
@@ -49,10 +42,7 @@ function extraireIpDepuisFor(valeur: string): string | undefined {
 
   if (ip.startsWith('[')) {
     const finCrochet = ip.indexOf(']')
-    if (finCrochet !== -1) {
-      return ip.slice(1, finCrochet)
-    }
-    return undefined
+    return finCrochet !== -1 ? ip.slice(1, finCrochet) : undefined
   }
 
   const portIndex = ip.lastIndexOf(':')

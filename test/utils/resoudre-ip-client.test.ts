@@ -1,177 +1,105 @@
-import {
-  RequeteAvecIp,
-  resoudreIpClient
-} from '../../src/utils/resoudre-ip-client'
+import { resoudreIpClient } from '../../src/utils/resoudre-ip-client'
 import { expect } from '../utils'
 
-function uneRequete(headers: Record<string, string>): RequeteAvecIp {
-  return {
-    headers,
-    socket: { remoteAddress: '127.0.0.1' }
-  }
-}
+const ADRESSE_SOCKET = '127.0.0.1'
 
 describe('resoudreIpClient', () => {
-  describe('variable absente (depuisForwarded = false)', () => {
-    it('renvoie x-real-ip quand Forwarded est présent', () => {
-      // Given
-      const req = uneRequete({
-        forwarded: 'for=6.6.6.6',
-        'x-real-ip': '86.195.150.131'
-      })
+  it("renvoie l'IP du paramètre for de Forwarded plutôt que x-real-ip", () => {
+    // When
+    const ip = resoudreIpClient(
+      { forwarded: 'for=86.195.150.131', 'x-real-ip': '95.111.137.7' },
+      ADRESSE_SOCKET
+    )
 
-      // When
-      const ip = resoudreIpClient(req, false)
-
-      // Then
-      expect(ip).to.equal('86.195.150.131')
-    })
-
-    it("renvoie l'adresse de la socket sans x-real-ip", () => {
-      // Given
-      const req = uneRequete({})
-
-      // When
-      const ip = resoudreIpClient(req, false)
-
-      // Then
-      expect(ip).to.equal('127.0.0.1')
-    })
+    // Then
+    expect(ip).to.equal('86.195.150.131')
   })
 
-  describe('variable vraie (depuisForwarded = true)', () => {
-    it("renvoie l'IP du paramètre for de Forwarded", () => {
-      // Given
-      const req = uneRequete({
-        forwarded: 'for=86.195.150.131',
-        'x-real-ip': '95.111.137.7'
-      })
+  it('renvoie x-real-ip quand Forwarded est absent, comme en prod sans le LB', () => {
+    // When
+    const ip = resoudreIpClient(
+      { 'x-real-ip': '86.195.150.131' },
+      ADRESSE_SOCKET
+    )
 
-      // When
-      const ip = resoudreIpClient(req, true)
-
-      // Then
-      expect(ip).to.equal('86.195.150.131')
-    })
-
-    it("renvoie l'IP avec d'autres paramètres dans Forwarded", () => {
-      // Given
-      const req = uneRequete({
-        forwarded: 'For=86.195.150.131;proto=https'
-      })
-
-      // When
-      const ip = resoudreIpClient(req, true)
-
-      // Then
-      expect(ip).to.equal('86.195.150.131')
-    })
-
-    it("renvoie l'IP de la première entrée quand plusieurs", () => {
-      // Given
-      const req = uneRequete({
-        forwarded: 'for=1.1.1.1, for=2.2.2.2'
-      })
-
-      // When
-      const ip = resoudreIpClient(req, true)
-
-      // Then
-      expect(ip).to.equal('1.1.1.1')
-    })
-
-    it("renvoie l'IPv6 entre crochets sans port", () => {
-      // Given
-      const req = uneRequete({
-        forwarded: 'for="[2001:db8::1]"'
-      })
-
-      // When
-      const ip = resoudreIpClient(req, true)
-
-      // Then
-      expect(ip).to.equal('2001:db8::1')
-    })
-
-    it("renvoie l'IPv6 entre crochets avec port", () => {
-      // Given
-      const req = uneRequete({
-        forwarded: 'for="[2001:db8::1]:4711"'
-      })
-
-      // When
-      const ip = resoudreIpClient(req, true)
-
-      // Then
-      expect(ip).to.equal('2001:db8::1')
-    })
-
-    it("renvoie l'IPv4 avec port", () => {
-      // Given
-      const req = uneRequete({
-        forwarded: 'for="1.2.3.4:80"'
-      })
-
-      // When
-      const ip = resoudreIpClient(req, true)
-
-      // Then
-      expect(ip).to.equal('1.2.3.4')
-    })
-
-    it('se replie sur x-real-ip si Forwarded absent', () => {
-      // Given
-      const req = uneRequete({
-        'x-real-ip': '95.111.137.7'
-      })
-
-      // When
-      const ip = resoudreIpClient(req, true)
-
-      // Then
-      expect(ip).to.equal('95.111.137.7')
-    })
-
-    it('se replie sur x-real-ip si for=unknown', () => {
-      // Given
-      const req = uneRequete({
-        forwarded: 'for=unknown',
-        'x-real-ip': '95.111.137.7'
-      })
-
-      // When
-      const ip = resoudreIpClient(req, true)
-
-      // Then
-      expect(ip).to.equal('95.111.137.7')
-    })
-
-    it('se replie sur x-real-ip si for=_cache', () => {
-      // Given
-      const req = uneRequete({
-        forwarded: 'for=_cache',
-        'x-real-ip': '95.111.137.7'
-      })
-
-      // When
-      const ip = resoudreIpClient(req, true)
-
-      // Then
-      expect(ip).to.equal('95.111.137.7')
-    })
-
-    it('se replie sur x-real-ip si Forwarded vide', () => {
-      // Given
-      const req = uneRequete({
-        forwarded: '',
-        'x-real-ip': '95.111.137.7'
-      })
-
-      // When
-      const ip = resoudreIpClient(req, true)
-
-      // Then
-      expect(ip).to.equal('95.111.137.7')
-    })
+    // Then
+    expect(ip).to.equal('86.195.150.131')
   })
+
+  it("renvoie l'adresse de la socket sans Forwarded ni x-real-ip", () => {
+    // When
+    const ip = resoudreIpClient({}, ADRESSE_SOCKET)
+
+    // Then
+    expect(ip).to.equal(ADRESSE_SOCKET)
+  })
+
+  it("lit le paramètre for quelle que soit sa casse et en présence d'autres paramètres", () => {
+    // When
+    const ip = resoudreIpClient(
+      { forwarded: 'proto=https; For=86.195.150.131' },
+      ADRESSE_SOCKET
+    )
+
+    // Then
+    expect(ip).to.equal('86.195.150.131')
+  })
+
+  it('renvoie la première entrée quand Forwarded en contient plusieurs', () => {
+    // When
+    const ip = resoudreIpClient(
+      { forwarded: 'for=1.1.1.1, for=2.2.2.2' },
+      ADRESSE_SOCKET
+    )
+
+    // Then
+    expect(ip).to.equal('1.1.1.1')
+  })
+
+  it("retire les guillemets, les crochets et le port d'une IPv6", () => {
+    // When
+    const sansPort = resoudreIpClient(
+      { forwarded: 'for="[2001:db8::1]"' },
+      ADRESSE_SOCKET
+    )
+    const avecPort = resoudreIpClient(
+      { forwarded: 'for="[2001:db8::1]:4711"' },
+      ADRESSE_SOCKET
+    )
+
+    // Then
+    expect(sansPort).to.equal('2001:db8::1')
+    expect(avecPort).to.equal('2001:db8::1')
+  })
+
+  it("retire le port d'une IPv4", () => {
+    // When
+    const ip = resoudreIpClient(
+      { forwarded: 'for="1.2.3.4:80"' },
+      ADRESSE_SOCKET
+    )
+
+    // Then
+    expect(ip).to.equal('1.2.3.4')
+  })
+
+  for (const forwarded of [
+    'for=unknown',
+    'for=_cache',
+    'for=',
+    '',
+    'for=pas-une-ip',
+    'proto=https'
+  ]) {
+    it(`se replie sur x-real-ip quand Forwarded vaut « ${forwarded} »`, () => {
+      // When
+      const ip = resoudreIpClient(
+        { forwarded, 'x-real-ip': '95.111.137.7' },
+        ADRESSE_SOCKET
+      )
+
+      // Then
+      expect(ip).to.equal('95.111.137.7')
+    })
+  }
 })

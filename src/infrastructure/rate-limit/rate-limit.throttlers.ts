@@ -1,7 +1,6 @@
 import { ExecutionContext } from '@nestjs/common'
 import { normalizeIp, ThrottlerOptions } from '@nestjs/throttler'
 import { IncomingMessage } from 'node:http'
-import { ipClientDepuisForwarded } from '../../config/configuration'
 import { Authentification } from '../../domain/authentification'
 import { Profil } from '../../domain/profil'
 import { resoudreIpClient } from '../../utils/resoudre-ip-client'
@@ -53,7 +52,7 @@ export function creerThrottlers(config: RateLimitConfig): ThrottlerOptions[] {
 
 export function ipDuClient(context: ExecutionContext): string {
   const req = context.switchToHttp().getRequest<IncomingMessage>()
-  return resoudreIpClient(req, ipClientDepuisForwarded())
+  return resoudreIpClient(req.headers, req.socket.remoteAddress)
 }
 
 export function nomDuThrottler(cle: string): string {
