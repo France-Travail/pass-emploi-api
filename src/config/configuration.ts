@@ -9,6 +9,10 @@ export const TIMEOUT_REQUETE_HTTP_MS = 10000
 // l'erreur SQL ne remonte, et le routeur Scalingo renvoie un 502 HTML au lieu de notre 500 JSON.
 export const TIMEOUT_REQUETE_SQL_WEB_MS = TIMEOUT_REQUETE_HTTP_MS - 1000
 
+export function ipClientDepuisForwarded(): boolean {
+  return process.env.IP_CLIENT_DEPUIS_FORWARDED === 'true'
+}
+
 function entierOuUndefined(valeur?: string): number | undefined {
   const nombre = Number(valeur)
   return Number.isInteger(nombre) && nombre > 0 ? nombre : undefined
@@ -378,7 +382,9 @@ export default () => {
     remoteConfig: process.env.REMOTE_CONFIG
       ? JSON.parse(process.env.REMOTE_CONFIG)
       : {},
-    prodFT: process.env.PROD_FT ? JSON.parse(process.env.PROD_FT) : undefined
+    prodFT: process.env.PROD_FT ? JSON.parse(process.env.PROD_FT) : undefined,
+    ipClientDepuisForwarded:
+      process.env.IP_CLIENT_DEPUIS_FORWARDED === 'true'
   }
   return Joi.attempt(configuration, configurationSchema)
 }

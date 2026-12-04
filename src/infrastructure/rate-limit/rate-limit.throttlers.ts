@@ -1,8 +1,10 @@
 import { ExecutionContext } from '@nestjs/common'
 import { normalizeIp, ThrottlerOptions } from '@nestjs/throttler'
 import { IncomingMessage } from 'node:http'
+import { ipClientDepuisForwarded } from '../../config/configuration'
 import { Authentification } from '../../domain/authentification'
 import { Profil } from '../../domain/profil'
+import { resoudreIpClient } from '../../utils/resoudre-ip-client'
 import { IS_PUBLIC_KEY } from '../decorators/public.decorator'
 import { ROUTE_COUTEUSE_KEY } from '../decorators/route-couteuse.decorator'
 import { RateLimitConfig } from './rate-limit.config'
@@ -51,10 +53,7 @@ export function creerThrottlers(config: RateLimitConfig): ThrottlerOptions[] {
 
 export function ipDuClient(context: ExecutionContext): string {
   const req = context.switchToHttp().getRequest<IncomingMessage>()
-  return (
-    (req.headers['x-real-ip'] as string | undefined) ??
-    req.socket.remoteAddress!
-  )
+  return resoudreIpClient(req, ipClientDepuisForwarded())
 }
 
 export function nomDuThrottler(cle: string): string {

@@ -109,18 +109,24 @@ describe('RateLimitGuard', () => {
 
   afterEach(async () => {
     sandbox.restore()
+    delete process.env.IP_CLIENT_DEPUIS_FORWARDED
     await app?.close()
   })
 
   async function demarrerApp({
     rateLimit = uneConfigRateLimit(),
     payload = unJwtPayloadValideJeunePE(),
-    stockage = new StockageEnFenetreFixe()
+    stockage = new StockageEnFenetreFixe(),
+    ipClientDepuisForwarded = false
   }: {
     rateLimit?: object
     payload?: JWTPayload
     stockage?: ThrottlerStorage
+    ipClientDepuisForwarded?: boolean
   } = {}): Promise<request.Agent> {
+    process.env.IP_CLIENT_DEPUIS_FORWARDED = ipClientDepuisForwarded
+      ? 'true'
+      : 'false'
     const testingModule = await Test.createTestingModule({
       imports: [ConfigModule, TerminusModule, RateLimitModule],
       controllers: [
@@ -139,7 +145,8 @@ describe('RateLimitGuard', () => {
       .useValue(
         new ConfigService({
           redis: { url: 'redis://localhost:6767' },
-          rateLimit
+          rateLimit,
+          ipClientDepuisForwarded
         })
       )
       .overrideProvider(getStorageToken())
@@ -308,6 +315,42 @@ describe('RateLimitGuard', () => {
           url: { path: '/rate-limit/public' },
           http: { request: { id: 'id-requete' } },
           client: { ip: '1.1.1.1' }
+        },
+        'rate_limit_exceeded'
+      ]
+    ])
+  })
+
+  it('limite une route publique par IP de Forwarded avec la variable activée', async () => {
+    // Given
+    const api = await demarrerApp({ ipClientDepuisForwarded: true })
+
+    // When
+    const statuts = []
+    for (let i = 0; i < 3; i++) {
+      const reponse = await api
+        .get('/rate-limit/public')
+        .set('forwarded', 'for=86.195.150.131')
+        .set('x-real-ip', '95.111.137.7')
+      statuts.push(reponse.status)
+    }
+    const reponseAutreIp = await api
+      .get('/rate-limit/public')
+      .set('forwarded', 'for=1.2.3.4')
+      .set('x-real-ip', '95.111.137.7')
+    statuts.push(reponseAutreIp.status)
+
+    // Then
+    expect(statuts).to.deep.equal([200, 200, 429, 200])
+    expect(logsRateLimitExceeded()).to.deep.equal([
+      [
+        {
+          context: 'RateLimitGuard',
+          event: { action: 'rate_limit_exceeded', outcome: 'failure' },
+          labels: { rate_limit: 'ip', rate_limit_palier: '1' },
+          url: { path: '/rate-limit/public' },
+          http: { request: { id: 'id-requete' } },
+          client: { ip: '86.195.150.131' }
         },
         'rate_limit_exceeded'
       ]
