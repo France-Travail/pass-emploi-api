@@ -285,6 +285,5 @@ export const configurationSchema = Joi.object({
     seuil: Joi.number().required()
   }),
   remoteConfig: Joi.object(),
-  prodFT: Joi.object(),
-  ipClientDepuisForwarded: Joi.boolean().default(false)
+  prodFT: Joi.object()
 })

@@ -109,24 +109,18 @@ describe('RateLimitGuard', () => {
 
   afterEach(async () => {
     sandbox.restore()
-    delete process.env.IP_CLIENT_DEPUIS_FORWARDED
     await app?.close()
   })
 
   async function demarrerApp({
     rateLimit = uneConfigRateLimit(),
     payload = unJwtPayloadValideJeunePE(),
-    stockage = new StockageEnFenetreFixe(),
-    ipClientDepuisForwarded = false
+    stockage = new StockageEnFenetreFixe()
   }: {
     rateLimit?: object
     payload?: JWTPayload
     stockage?: ThrottlerStorage
-    ipClientDepuisForwarded?: boolean
   } = {}): Promise<request.Agent> {
-    process.env.IP_CLIENT_DEPUIS_FORWARDED = ipClientDepuisForwarded
-      ? 'true'
-      : 'false'
     const testingModule = await Test.createTestingModule({
       imports: [ConfigModule, TerminusModule, RateLimitModule],
       controllers: [
@@ -145,8 +139,7 @@ describe('RateLimitGuard', () => {
       .useValue(
         new ConfigService({
           redis: { url: 'redis://localhost:6767' },
-          rateLimit,
-          ipClientDepuisForwarded
+          rateLimit
         })
       )
       .overrideProvider(getStorageToken())
@@ -321,9 +314,9 @@ describe('RateLimitGuard', () => {
     ])
   })
 
-  it('limite une route publique par IP de Forwarded avec la variable activée', async () => {
+  it('limite une route publique par IP de Forwarded', async () => {
     // Given
-    const api = await demarrerApp({ ipClientDepuisForwarded: true })
+    const api = await demarrerApp()
 
     // When
     const statuts = []

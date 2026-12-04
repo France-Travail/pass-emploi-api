@@ -1,7 +1,6 @@
 import { ValidationError } from '@nestjs/common'
 import { IncomingMessage } from 'node:http'
 import { DatabaseError } from 'sequelize'
-import { ipClientDepuisForwarded } from '../config/configuration'
 import { Authentification } from '../domain/authentification'
 import { RequeteJournalisee } from '../infrastructure/monitoring/requete-journalisee.guard'
 import type { RequeteRefuseeParLeRateLimit } from '../infrastructure/rate-limit/rate-limit.guard'
@@ -35,20 +34,14 @@ export const pinoSerializers = {
     url: string
     query: Record<string, unknown>
     headers: Record<string, string | string[] | undefined>
-    socket?: { remoteAddress?: string }
+    remoteAddress?: string
   }): Record<string, unknown> => ({
     id: req.id,
     method: req.method,
     url: req.url,
     query: req.query,
     headers: pickHeaders(req.headers, REQ_HEADERS_WHITELIST),
-    client_ip: resoudreIpClient(
-      {
-        headers: req.headers,
-        socket: req.socket ?? { remoteAddress: undefined }
-      },
-      ipClientDepuisForwarded()
-    )
+    client_ip: resoudreIpClient(req.headers, req.remoteAddress)
   }),
   res: (res: { statusCode: number }): { statusCode: number } => ({
     statusCode: res.statusCode
