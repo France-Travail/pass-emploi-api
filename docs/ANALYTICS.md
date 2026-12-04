@@ -7,8 +7,8 @@ directement : elle est transactionnelle (elle sert l'app mobile et le web consei
 temps réel) et on ne veut ni la ralentir, ni exposer ses données vivantes.
 
 On alimente donc une **base Analytics séparée**, puis on construit dessus des tables de vues
-agrégées (par semaine / structure / type d'utilisateur / géographie) que **Metabase** requête
-pour les dashboards.
+agrégées (par semaine / structure / type d'utilisateur / géographie, et par mois calendaire) que
+**Metabase** requête pour les dashboards.
 
 La pipeline fonctionne en mode **ELT** (Extract, Load, **puis** Transform) : on charge d'abord
 les données brutes dans la base Analytics, et on transforme ensuite en SQL directement dans
@@ -32,6 +32,10 @@ cette base cible. Le "pourquoi ELT et pas ETL" (dump complet trop long, dashboar
                                                   │  ④ VUES agrégées (chaque lundi)  │
                                                   │   analytics_fonctionnalites      │
                                                   │   analytics_engagement[_national]│
+                                                  │                                  │
+                                                  │  ④bis VUES mensuelles (le 1er)   │
+                                                  │   analytics_utilisateurs_mensuels│
+                                                  │   analytics_ae_mensuels          │
                                                   └─────────────────┬────────────────┘
                                                     TARGET (DUMP_RESTORE_DB_TARGET)
                                                                     │
@@ -48,11 +52,13 @@ cette base cible. Le "pourquoi ELT et pas ETL" (dump complet trop long, dashboar
 ## Comment analyser les données
 
 - Les données à requêter sont dans la **base Analytics**, tables `analytics_fonctionnalites`
-  et `analytics_engagement` (détaillées plus bas).
+  et `analytics_engagement` à la semaine, `analytics_utilisateurs_mensuels` et
+  `analytics_ae_mensuels` au mois calendaire (détaillées plus bas).
 - Un **événement d'engagement (EE)** = une ligne écrite en prod à chaque acte utilisateur
   important, via `EvenementService.creer(...)` (`src/domain/evenement.ts`). C'est la matière
   première de tout le suivi d'usage.
-- Les vues sont **agrégées à la semaine** : les analyses fines se font à cette maille.
+- Les vues sont **agrégées à la semaine**, ou **au mois calendaire** pour les deux tables
+  mensuelles : les analyses fines se font à ces mailles.
 
 ## Fraîcheur des données
 
@@ -63,9 +69,11 @@ cette base cible. Le "pourquoi ELT et pas ETL" (dump complet trop long, dashboar
 | `evenement_engagement` | Quotidien (jobs 0 → 1) |
 | Colonnes enrichies (`semaine`, `jour`, géo) | Quotidien (job 2) |
 | Vues `analytics_*` | **Chaque lundi** — agrégats de la **semaine précédente** (job 3) |
+| `analytics_utilisateurs_mensuels`, `analytics_ae_mensuels` | **Le 1er de chaque mois** — agrégats du **mois calendaire précédent**, heure de Paris (job 3bis) |
 
 Les dashboards sur les vues agrégées reflètent donc la semaine précédente au plus tôt le lundi
-matin ; la semaine en cours n'apparaît qu'au lundi suivant.
+matin ; la semaine en cours n'apparaît qu'au lundi suivant. De même, le mois en cours n'apparaît
+dans les tables mensuelles qu'au 1er du mois suivant.
 
 ## Composition de la pipeline
 
@@ -77,13 +85,14 @@ page). Ce n'est **pas** du runtime : convention documentée dans
 
 ### Pipeline quotidienne
 
-Quatre jobs s'enchaînent automatiquement chaque nuit (voir [Ordonnancement](#ordonnancement)) :
+Ces jobs s'enchaînent automatiquement chaque nuit (voir [Ordonnancement](#ordonnancement)) :
 
 1. [0-dump-for-analytics.job.ts](../src/application/jobs/analytics/0-dump-for-analytics.job.ts) — copie des tables métier prod → analytics
 2. [0bis-charger-les-populations.job.ts](../src/application/jobs/analytics/0bis-charger-les-populations.job.ts) — populations et communications résolues par utilisateur pour Metabase, en parallèle du job 1
 3. [1-charger-les-evenements.job.ts](../src/application/jobs/analytics/1-charger-les-evenements.job.ts) — chargement des événements d'engagement
 4. [2-enrichir-les-evenements.job.ts](../src/application/jobs/analytics/2-enrichir-les-evenements.job.ts) — enrichissement (semaine, jour, géographie)
 5. [3-charger-les-vues.job.ts](../src/application/jobs/analytics/3-charger-les-vues.job.ts) — agrégation des vues de la semaine précédente (le lundi)
+6. [3bis-charger-les-vues-mensuelles.job.ts](../src/application/jobs/analytics/3bis-charger-les-vues-mensuelles.job.ts) — agrégation du mois calendaire précédent (enfilé chaque nuit, ne calcule que si le mois manque)
 
 ### Maintenance — reprise de l'historique vers le modèle Profil (septembre 2026)
 
@@ -104,11 +113,12 @@ la conversion ligne à ligne donne le même résultat qu'un recalcul, et un reca
 ### Maintenance — recalcul des vues
 
 Pour reconstruire les vues agrégées sur l'historique — évolution des actes d'engagement, ajout
-d'une nouvelle vue, correction de données — deux jobs sont lancés **à la demande** via task
+d'une nouvelle vue, correction de données — des jobs sont lancés **à la demande** via task
 Scalingo :
 
 - [initialiser-les-vues.job.ts](../src/application/jobs/analytics/initialiser-les-vues.job.ts) — tout l'historique
 - [initialiser-les-vues-derniere-annee.job.ts](../src/application/jobs/analytics/initialiser-les-vues-derniere-annee.job.ts) — dernière année
+- [initialiser-les-vues-mensuelles.job.ts](../src/application/jobs/analytics/initialiser-les-vues-mensuelles.job.ts) — tables mensuelles, de janvier 2025 au mois précédent
 
 ## Ordonnancement
 
@@ -116,6 +126,7 @@ Scalingo :
 - A l'issue du job, deux jobs sont créés dans le worker : charger les événements (job 1, qui enchaîne la suite) et charger les populations (job 0bis, indépendant).
 - A l'issue du job, un nouveau job est créé dans le worker pour l'étape enrichir les événements.
 - Lorsque le jour de la semaine est un **lundi**, un nouveau job est créé dans le worker pour l'étape charger les vues.
+- **Chaque nuit**, un nouveau job est aussi créé pour l'étape charger les vues mensuelles (job 3bis). Il ne calcule que si le mois précédent manque dans `analytics_ae_mensuels`, sinon il ne fait rien : en pratique, il travaille la nuit du 1er.
 
 ## Reprise en cas d'échec
 
@@ -133,13 +144,18 @@ vérifier le `SuiviJob` du dump avant de faire confiance à la suite.
 
 | Situation | Comportement | Piste de reprise |
 | --- | --- | --- |
-| Job 1 échoue (chargement EE) | Job 2 (et job 3 le lundi) non enfilés | Relancer via `TASK_NAME=CHARGER_EVENEMENTS_ANALYTICS` ; chargement **incrémental**, un run ultérieur rattrape les EE manquants |
+| Job 1 échoue (chargement EE) | Job 2 (et jobs 3 le lundi, 3bis) non enfilés | Relancer via `TASK_NAME=CHARGER_EVENEMENTS_ANALYTICS` ; chargement **incrémental**, un run ultérieur rattrape les EE manquants |
 | Job 2 échoue un **lundi** | Job 3 non enfilé | Relancer via `TASK_NAME=ENRICHIR_EVENEMENTS_ANALYTICS` ; les lignes restent avec `semaine is null` jusqu'à un enrichissement réussi, puis enfiler / relancer les vues si besoin |
 | Job 0bis échoue (populations) | Les trois tables `analytics_population_membres` / `analytics_communications` / `analytics_communication_destinataires` gardent le contenu de la veille (rebuild transactionnel) | Relancer via `yarn tasks:charger-populations` |
 | Job 3 manqué / échoué (vues) | Vues `analytics_*` non mises à jour pour la semaine | Relancer via `TASK_NAME=CHARGER_LES_VUES_ANALYTICS` (semaine précédente), ou `yarn tasks:initialiser-les-vues` / variante dernière année pour un recalcul large |
+| Job 3bis manqué / échoué (vues mensuelles), y compris parce que le job 1 ou 2 a échoué | Le mois précédent manque dans les tables mensuelles (calcul transactionnel : jamais de mois à moitié chargé) | Rien à faire : la nuit suivante, le job 3bis calcule le mois tant qu'il manque. Sans attendre la nuit : `yarn tasks:charger-vues-mensuelles` |
+| Mois déjà chargé à recalculer (correction de données, nouveau code d'événement) | Le job 3bis ne recalcule jamais un mois présent | `yarn tasks:initialiser-les-vues-mensuelles` (recalcule tous les mois) |
 
 Le run quotidien suivant repart du cron (job 0) : utile pour rattraper les EE, mais **ne
 recalcule pas** automatiquement une semaine de vues déjà manquée (job 3 = lundi uniquement).
+Les tables mensuelles, elles, se rattrapent seules, à condition que le mois manquant soit encore
+le mois précédent : un mois toujours absent à la fin du mois suivant demande
+`initialiser-les-vues-mensuelles`.
 
 ## Que font les jobs ?
 
@@ -314,6 +330,55 @@ Détaille l'engagement des utilisateurs aux mailles :
   Le retrait des niveaux departement-region permet d'avoir des chiffres exacts à l'échelle nationale.
 
 Les indicateurs sont les mêmes que pour la table analytics_engagement
+
+### 3bis-charger-les-vues-mensuelles.job.ts
+
+Les dashboards au **mois calendaire** (avec choix d'un mois passé) ne peuvent pas agréger
+`evenement_engagement` à la volée : la requête dépasse le délai de Metabase. Ce job précalcule
+donc chaque mois dans deux tables.
+
+- Enfilé **chaque nuit** par le job 2, il calcule le **mois calendaire précédent** s'il n'est
+  pas encore dans `analytics_ae_mensuels`, sinon il ne fait rien. Le calcul a donc lieu la nuit
+  du 1er, et une nuit en échec est rattrapée la suivante.
+- Un mois se calcule d'un bloc, dans une transaction : ses lignes sont supprimées puis
+  réinsérées dans les deux tables.
+- Les bornes du mois sont en **heure de Paris** : du 1er à 0h au 1er du mois suivant à 0h. Un
+  événement du 31 octobre à 23h30 UTC (0h30 à Paris) compte en novembre. Les jours de
+  `nb_jours` sont aussi des jours de Paris.
+- Comme pour `analytics_fonctionnalites`, les événements sans structure ou de structure
+  `PASS_EMPLOI` sont exclus.
+
+**_analytics_utilisateurs_mensuels_**
+Une ligne par mois-id_utilisateur-type_utilisateur-structure-dispositif. Un utilisateur peut
+avoir plusieurs lignes dans le mois s'il a changé de structure ou de dispositif : compter les
+utilisateurs avec `count(distinct id_utilisateur)`, pas `count(*)`.
+
+- `mois` : 1er jour du mois
+- `nb_ae` : nombre d'événements du mois
+- `nb_jours` : nombre de jours distincts avec au moins un événement
+- `codes` : codes d'événements distincts du mois, triés (filtrer un code avec
+  `'ACTION_CREE' = ANY(codes)`)
+
+**_analytics_ae_mensuels_**
+Une ligne par mois-structure-dispositif-type_utilisateur-code.
+
+- `nb_ae` : nombre d'événements
+- `nb_utilisateurs` : nombre d'utilisateurs distincts. Il ne s'additionne pas d'un code à
+  l'autre : un utilisateur compte dans chacun des codes qu'il a déclenchés.
+
+### initialiser-les-vues-mensuelles.job.ts
+
+Recalcule les deux tables mensuelles pour chaque mois complet, de janvier 2025 (premier mois
+de `evenement_engagement` ; les années précédentes vivent dans les tables annuelles et sont
+ignorées) au mois précédent. Chaque mois remplace ses lignes. À lancer **une fois après le
+déploiement** qui crée ces tables, puis après toute correction de données :
+
+```
+scalingo --app pass-emploi-api-prod run yarn tasks:initialiser-les-vues-mensuelles
+```
+
+La task enfile le job dans le worker : suivre l'avancement dans les logs (une ligne par mois)
+puis dans le `SuiviJob` (`premierMois`, `dernierMois`, `nbMois`).
 
 ### initialiser-les-vues.job.ts
 
