@@ -1,61 +1,44 @@
 import { isIP } from 'node:net'
 
-type EnTetes = { [key: string]: string | string[] | undefined }
+type ValeurEnTete = string | string[] | undefined
 
 export function resoudreIpClient(
-  enTetes: EnTetes,
+  enTetes: Record<string, ValeurEnTete>,
   adresseSocket?: string
-): string {
+): string | undefined {
   return (
-    ipDepuisForwarded(enTetes['forwarded']) ??
-    (enTetes['x-real-ip'] as string | undefined) ??
-    adresseSocket ??
-    ''
+    ipDepuisForwarded(premiereValeur(enTetes['forwarded'])) ||
+    premiereValeur(enTetes['x-real-ip']) ||
+    adresseSocket ||
+    undefined
   )
 }
 
-function ipDepuisForwarded(
-  forwarded: string | string[] | undefined
-): string | undefined {
-  if (typeof forwarded !== 'string') return undefined
+function ipDepuisForwarded(forwarded?: string): string | undefined {
+  const premiereEntree = forwarded?.split(',')[0] ?? ''
+  for (const parametre of premiereEntree.split(';')) {
+    const [nom, ...valeur] = parametre.split('=')
+    if (nom.trim().toLowerCase() !== 'for') continue
 
-  const premiereEntree = forwarded.split(',')[0]
-  const parametreFor = premiereEntree
-    .split(';')
-    .map(parametre => parametre.trim())
-    .find(parametre => parametre.toLowerCase().startsWith('for='))
-  if (!parametreFor) return undefined
-
-  const ip = extraireIpDepuisFor(parametreFor.slice('for='.length).trim())
-  return ip && estIpValide(ip) ? ip : undefined
+    const ip = sansPort(
+      valeur
+        .join('=')
+        .trim()
+        .replace(/^"(.*)"$/, '$1')
+    )
+    return isIP(ip) ? ip : undefined
+  }
+  return undefined
 }
 
-function extraireIpDepuisFor(valeur: string): string | undefined {
-  if (!valeur || valeur === 'unknown' || valeur.startsWith('_')) {
-    return undefined
-  }
+function sansPort(valeur: string): string {
+  const ipv6EntreCrochets = /^\[([^\]]+)\](?::\d+)?$/.exec(valeur)
+  if (ipv6EntreCrochets) return ipv6EntreCrochets[1]
 
-  let ip = valeur
-  if (ip.startsWith('"') && ip.endsWith('"')) {
-    ip = ip.slice(1, -1)
-  }
-
-  if (ip.startsWith('[')) {
-    const finCrochet = ip.indexOf(']')
-    return finCrochet !== -1 ? ip.slice(1, finCrochet) : undefined
-  }
-
-  const portIndex = ip.lastIndexOf(':')
-  if (portIndex !== -1) {
-    const avantPort = ip.slice(0, portIndex)
-    if (estIpValide(avantPort)) {
-      return avantPort
-    }
-  }
-
-  return ip
+  const ipv4AvecPort = /^(\d{1,3}(?:\.\d{1,3}){3}):\d+$/.exec(valeur)
+  return ipv4AvecPort ? ipv4AvecPort[1] : valeur
 }
 
-function estIpValide(ip: string): boolean {
-  return isIP(ip) !== 0
+function premiereValeur(valeur: ValeurEnTete): string | undefined {
+  return Array.isArray(valeur) ? valeur[0] : valeur
 }
