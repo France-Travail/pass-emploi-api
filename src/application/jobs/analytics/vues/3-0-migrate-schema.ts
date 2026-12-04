@@ -112,35 +112,6 @@ export async function migrate(connexion: Sequelize): Promise<void> {
     );
 `)
 
-  await connexion.query(`
-    CREATE TABLE IF NOT EXISTS ${ANALYTICS_UTILISATEURS_MENSUELS_TABLE_NAME}
-    (
-      mois             date,
-      id_utilisateur   varchar,
-      type_utilisateur varchar,
-      structure        varchar,
-      dispositif       varchar,
-      nb_ae            integer,
-      nb_jours         integer,
-      codes            varchar[]
-    );
-    create index if not exists ${ANALYTICS_UTILISATEURS_MENSUELS_TABLE_NAME}_mois_index on ${ANALYTICS_UTILISATEURS_MENSUELS_TABLE_NAME} (mois);
-  `)
-
-  await connexion.query(`
-    CREATE TABLE IF NOT EXISTS ${ANALYTICS_AE_MENSUELS_TABLE_NAME}
-    (
-      mois             date,
-      structure        varchar,
-      dispositif       varchar,
-      type_utilisateur varchar,
-      code             varchar,
-      nb_ae            integer,
-      nb_utilisateurs  integer
-    );
-    create index if not exists ${ANALYTICS_AE_MENSUELS_TABLE_NAME}_mois_index on ${ANALYTICS_AE_MENSUELS_TABLE_NAME} (mois);
-  `)
-
   // Maille dispositif ajoutée après coup : les tables existent déjà en analytics.
   for (const table of TABLES_ANALYTICS) {
     await connexion.query(
@@ -178,5 +149,38 @@ export async function migrate(connexion: Sequelize): Promise<void> {
     create index if not exists analytics_engagement_national_semaine_index on analytics_engagement_national (semaine);
     create index if not exists analytics_engagement_national_structure_index on analytics_engagement_national (structure);
     create index if not exists analytics_engagement_national_type_utilisateur_index on analytics_engagement_national (type_utilisateur);
+  `)
+}
+
+export async function migrerLesVuesMensuelles(
+  connexion: Sequelize
+): Promise<void> {
+  await connexion.query(`
+    CREATE TABLE IF NOT EXISTS ${ANALYTICS_UTILISATEURS_MENSUELS_TABLE_NAME}
+    (
+      mois             date,
+      id_utilisateur   varchar,
+      type_utilisateur varchar,
+      structure        varchar,
+      dispositif       varchar,
+      nb_ae            integer,
+      nb_jours         integer,
+      codes            varchar[]
+    );
+    create index if not exists ${ANALYTICS_UTILISATEURS_MENSUELS_TABLE_NAME}_mois_index on ${ANALYTICS_UTILISATEURS_MENSUELS_TABLE_NAME} (mois);
+  `)
+
+  await connexion.query(`
+    CREATE TABLE IF NOT EXISTS ${ANALYTICS_AE_MENSUELS_TABLE_NAME}
+    (
+      mois             date,
+      structure        varchar,
+      dispositif       varchar,
+      type_utilisateur varchar,
+      code             varchar,
+      nb_ae            integer,
+      nb_utilisateurs  integer
+    );
+    create index if not exists ${ANALYTICS_AE_MENSUELS_TABLE_NAME}_mois_index on ${ANALYTICS_AE_MENSUELS_TABLE_NAME} (mois);
   `)
 }

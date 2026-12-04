@@ -10,11 +10,6 @@ import { getDatabase } from '../../../utils/database-for-testing'
 
 const TABLES = [
   'evenement_engagement',
-  'analytics_fonctionnalites',
-  'analytics_fonctionnalites_demarches_ia',
-  'analytics_fonctionnalites_migration',
-  'analytics_engagement',
-  'analytics_engagement_national',
   'analytics_utilisateurs_mensuels',
   'analytics_ae_mensuels'
 ]

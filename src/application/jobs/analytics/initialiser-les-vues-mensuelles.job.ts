@@ -7,7 +7,7 @@ import { SuiviJob, SuiviJobServiceToken } from '../../../domain/suivi-job'
 import { createSequelizeForAnalytics } from '../../../infrastructure/sequelize/connector-analytics'
 import { DateService } from '../../../utils/date-service'
 import { infosTablesAEAnnuelles } from './creer-tables-ae-annuelles'
-import { migrate } from './vues/3-0-migrate-schema'
+import { migrerLesVuesMensuelles } from './vues/3-0-migrate-schema'
 import {
   chargerLesVuesDuMois,
   formaterMois,
@@ -71,7 +71,7 @@ export class InitialiserLesVuesMensuellesJobHandler extends JobHandler {
     const dernierMois = moisPrecedent(maintenant)
     const connexion = await createSequelizeForAnalytics()
     try {
-      await migrate(connexion)
+      await migrerLesVuesMensuelles(connexion)
       let nbMois = 0
       for (
         let mois = premierMois;

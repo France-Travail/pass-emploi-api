@@ -340,8 +340,13 @@ donc chaque mois dans deux tables.
 - Enfilé **chaque nuit** par le job 2, il calcule le **mois calendaire précédent** s'il n'est
   pas encore dans `analytics_ae_mensuels`, sinon il ne fait rien. Le calcul a donc lieu la nuit
   du 1er, et une nuit en échec est rattrapée la suivante.
+- Seuls ses **échecs** sont notifiés. Un succès se lit dans son `SuiviJob` : `mois`,
+  `dejaCharge` et, le jour du calcul, le nombre de lignes écrites.
 - Un mois se calcule d'un bloc, dans une transaction : ses lignes sont supprimées puis
-  réinsérées dans les deux tables.
+  réinsérées dans les deux tables. Un verrou sur les deux tables fait attendre un second calcul
+  lancé en même temps (reprise et job de la nuit) ; les lectures Metabase ne sont pas bloquées.
+- Ce job et la reprise créent eux-mêmes les deux tables (`migrerLesVuesMensuelles`) : le job 3
+  et sa `migrate()` ne les touchent pas.
 - Les bornes du mois sont en **heure de Paris** : du 1er à 0h au 1er du mois suivant à 0h. Un
   événement du 31 octobre à 23h30 UTC (0h30 à Paris) compte en novembre. Les jours de
   `nb_jours` sont aussi des jours de Paris.

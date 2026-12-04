@@ -5,7 +5,7 @@ import { Planificateur, ProcessJobType } from '../../../domain/planificateur'
 import { SuiviJob, SuiviJobServiceToken } from '../../../domain/suivi-job'
 import { createSequelizeForAnalytics } from '../../../infrastructure/sequelize/connector-analytics'
 import { DateService } from '../../../utils/date-service'
-import { migrate } from './vues/3-0-migrate-schema'
+import { migrerLesVuesMensuelles } from './vues/3-0-migrate-schema'
 import {
   chargerLesVuesDuMois,
   estDejaCharge,
@@ -71,7 +71,7 @@ export class ChargerLesVuesMensuellesJobHandler extends JobHandler {
     const mois = moisPrecedent(maintenant)
     const connexion = await createSequelizeForAnalytics()
     try {
-      await migrate(connexion)
+      await migrerLesVuesMensuelles(connexion)
       if (await estDejaCharge(connexion, mois)) {
         return { mois: formaterMois(mois), dejaCharge: true }
       }

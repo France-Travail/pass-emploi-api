@@ -2,7 +2,7 @@ import { StubbedType, stubInterface } from '@salesforce/ts-sinon'
 import { DateTime } from 'luxon'
 import { QueryTypes } from 'sequelize'
 import { InitialiserLesVuesMensuellesJobHandler } from '../../../../src/application/jobs/analytics/initialiser-les-vues-mensuelles.job'
-import { migrate } from '../../../../src/application/jobs/analytics/vues/3-0-migrate-schema'
+import { migrerLesVuesMensuelles } from '../../../../src/application/jobs/analytics/vues/3-0-migrate-schema'
 import { Planificateur } from '../../../../src/domain/planificateur'
 import { SuiviJob } from '../../../../src/domain/suivi-job'
 import { DateService } from '../../../../src/utils/date-service'
@@ -11,11 +11,6 @@ import { getDatabase } from '../../../utils/database-for-testing'
 
 const TABLES = [
   'evenement_engagement',
-  'analytics_fonctionnalites',
-  'analytics_fonctionnalites_demarches_ia',
-  'analytics_fonctionnalites_migration',
-  'analytics_engagement',
-  'analytics_engagement_national',
   'analytics_utilisateurs_mensuels',
   'analytics_ae_mensuels'
 ]
@@ -55,7 +50,7 @@ describe('InitialiserLesVuesMensuellesJobHandler', () => {
         ('5', '2027-01-05T10:00:00Z', 'jeune', 'JEUNE', 'MILO', 'CEJ', 'ACTION_CREE');
     `)
 
-    await migrate(sequelize)
+    await migrerLesVuesMensuelles(sequelize)
     await sequelize.query(`
       INSERT INTO analytics_utilisateurs_mensuels (mois, id_utilisateur, type_utilisateur, structure, dispositif, nb_ae, nb_jours, codes)
       VALUES ('2026-11-01', 'utilisateur-perime', 'JEUNE', 'MILO', 'CEJ', 9, 9, '{CODE_PERIME}');

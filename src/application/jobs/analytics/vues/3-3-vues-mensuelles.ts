@@ -41,6 +41,13 @@ export async function chargerLesVuesDuMois(
   const replacements = { mois: formaterMois(mois) }
 
   return connexion.transaction(async transaction => {
+    // Deux calculs simultanés du même mois ne voient pas les lignes l'un de l'autre :
+    // chacun insérerait les siennes. Ce verrou les sérialise sans bloquer les lectures.
+    await connexion.query(
+      `LOCK TABLE ${ANALYTICS_UTILISATEURS_MENSUELS_TABLE_NAME}, ${ANALYTICS_AE_MENSUELS_TABLE_NAME} IN SHARE ROW EXCLUSIVE MODE;`,
+      { transaction }
+    )
+
     await connexion.query(
       `
         CREATE TEMPORARY TABLE ae_du_mois ON COMMIT DROP AS
