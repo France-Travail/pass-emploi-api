@@ -81,6 +81,15 @@ export interface InscrireJeuneSessionDto {
   statut: string
 }
 
+export function sansSessionsEnDouble(
+  sessions: SessionConseillerDetailDto[]
+): SessionConseillerDetailDto[] {
+  const sessionsParId = new Map(
+    sessions.map(session => [session.session.id, session])
+  )
+  return Array.from(sessionsParId.values())
+}
+
 export function aEteInscrit(withStatut?: { statut: string }): boolean {
   switch (withStatut?.statut) {
     case MILO_INSCRIT:

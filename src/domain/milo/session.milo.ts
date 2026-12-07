@@ -317,6 +317,17 @@ export namespace SessionMilo {
       idDossier: string,
       tokenMiloConseiller: string
     ): Promise<Result>
+
+    clore(
+      idsSessions: string[],
+      idStructureMilo: string,
+      dates: { dateCloture: Date; dateModification: DateTime }
+    ): Promise<ResultatCloture>
+  }
+
+  export interface ResultatCloture {
+    nombreSessionsCloses: number
+    nombreSessionsCreees: number
   }
 
   export enum Statut {

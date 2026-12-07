@@ -59,7 +59,8 @@ describe('SessionMiloHttpSqlRepository', () => {
     miloClient = stubClass(MiloClient)
     repository = new SessionMiloHttpSqlRepository(
       miloClient,
-      planificateurService
+      planificateurService,
+      getDatabase().sequelize
     )
   })
   describe('findInstanceSession', () => {
@@ -869,6 +870,122 @@ describe('SessionMiloHttpSqlRepository', () => {
         dateDebut
       })
       expect(isSuccess(result)).to.equal(true)
+    })
+  })
+
+  describe('.clore', () => {
+    const dateModification = DateTime.now()
+    const dateCloture = uneDatetime().minus({ minute: 1 }).toJSDate()
+    const idStructureMilo = structureConseiller.id
+
+    beforeEach(async () => {
+      // Given
+      await StructureMiloSqlModel.create({
+        ...structureConseiller,
+        nomOfficiel: 'Structure Milo'
+      })
+      await SessionMiloSqlModel.bulkCreate([
+        {
+          id: 'id-1',
+          idStructureMilo,
+          dateModification: dateModification.minus({ day: 1 }).toJSDate()
+        },
+        {
+          id: 'id-2',
+          idStructureMilo,
+          dateModification: dateModification.minus({ day: 2 }).toJSDate()
+        },
+        {
+          id: 'id-3',
+          idStructureMilo,
+          dateModification: dateModification.minus({ day: 3 }).toJSDate()
+        },
+        {
+          id: 'id-session-close',
+          idStructureMilo,
+          dateModification: dateModification.minus({ day: 4 }).toJSDate(),
+          dateCloture: dateModification.minus({ day: 4 }).toJSDate()
+        }
+      ])
+    })
+
+    describe('quand les sessions sont toutes différentes', () => {
+      let resultat: SessionMilo.ResultatCloture
+
+      beforeEach(async () => {
+        // When
+        resultat = await repository.clore(
+          ['id-1', 'id-2', 'id-inexistant', 'id-session-close'],
+          idStructureMilo,
+          { dateCloture, dateModification }
+        )
+      })
+
+      it('clôt les sessions demandées existantes', async () => {
+        // Then
+        expect(await SessionMiloSqlModel.findByPk('id-1')).to.deep.include({
+          dateModification: dateModification.toJSDate(),
+          dateCloture
+        })
+        expect(await SessionMiloSqlModel.findByPk('id-2')).to.deep.include({
+          dateModification: dateModification.toJSDate(),
+          dateCloture
+        })
+        expect(await SessionMiloSqlModel.findByPk('id-3')).to.deep.include({
+          dateModification: dateModification.minus({ day: 3 }).toJSDate(),
+          dateCloture: null
+        })
+      })
+
+      it('crée et clôt les sessions demandées inexistantes', async () => {
+        // Then
+        expect(
+          await SessionMiloSqlModel.findByPk('id-inexistant')
+        ).to.deep.include({
+          id: 'id-inexistant',
+          idStructureMilo,
+          estVisible: false,
+          autoinscription: false,
+          dateModification: dateModification.toJSDate(),
+          dateCloture
+        })
+      })
+
+      it('ne modifie pas les sessions déjà closes', async () => {
+        // Then
+        expect(
+          await SessionMiloSqlModel.findByPk('id-session-close')
+        ).to.deep.include({
+          dateModification: dateModification.minus({ day: 4 }).toJSDate(),
+          dateCloture: dateModification.minus({ day: 4 }).toJSDate()
+        })
+      })
+
+      it('renvoie le nombre de sessions closes et créées', async () => {
+        // Then
+        expect(resultat).to.deep.equal({
+          nombreSessionsCloses: 3,
+          nombreSessionsCreees: 1
+        })
+      })
+    })
+
+    it('clôt une seule fois une session demandée en double', async () => {
+      // When
+      const resultat = await repository.clore(
+        ['id-1', 'id-inexistant', 'id-1', 'id-inexistant'],
+        idStructureMilo,
+        { dateCloture, dateModification }
+      )
+
+      // Then
+      expect(resultat).to.deep.equal({
+        nombreSessionsCloses: 2,
+        nombreSessionsCreees: 1
+      })
+      expect(await SessionMiloSqlModel.findByPk('id-1')).to.deep.include({
+        dateCloture
+      })
     })
   })
 })

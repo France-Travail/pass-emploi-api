@@ -176,7 +176,7 @@ import { CreerVueAEMensuelleJobHandler } from './application/jobs/analytics/cree
 import { InitialiserLesVuesSurLaDerniereAnneeJobHandler } from './application/jobs/analytics/initialiser-les-vues-derniere-annee.job'
 import { InitialiserLaVueDemarchesIAJobHandler } from './application/jobs/analytics/initialiser-la-vue-demarches-ia.job'
 import { InitialiserLesVuesJobHandler } from './application/jobs/analytics/initialiser-les-vues.job'
-import { CloreSessionsJobHandler } from './application/jobs/clore-sessions.job.handler.db'
+import { CloreSessionsJobHandler } from './application/jobs/clore-sessions.job.handler'
 import { EnvoyerEmailsMessagesConseillersJobHandler } from './application/jobs/envoyer-emails-messages-conseillers.job.handler'
 import { FakeJobHandler } from './application/jobs/fake.job.handler'
 import { MajCodesEvenementsJobHandler } from './application/jobs/maj-codes-evenements.job.handler'

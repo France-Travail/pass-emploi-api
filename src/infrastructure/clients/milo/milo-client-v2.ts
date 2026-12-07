@@ -23,7 +23,8 @@ import {
   SessionConseillerDetailDto,
   SessionJeuneDetailDto,
   SessionParDossierJeuneDto,
-  StructureConseillerMiloDto
+  StructureConseillerMiloDto,
+  sansSessionsEnDouble
 } from '../dto/milo.dto'
 import { MiloClientUtils } from './milo-client-utils'
 import { JeuneMilo } from '../../../domain/milo/jeune.milo'
@@ -266,7 +267,7 @@ export class MiloClientV2 implements MiloClientPort {
         sessions.push(...dtoPage2Result.data.sessions)
       }
     }
-    return success(sessions)
+    return success(sansSessionsEnDouble(sessions))
   }
 
   async getSessionsParDossierJeune(

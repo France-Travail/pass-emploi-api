@@ -1,14 +1,19 @@
 import axios from 'axios'
 import { expect } from 'chai'
 import * as nock from 'nock'
-import { isSuccess } from 'src/building-blocks/types/result'
-import { MiloClientV2 } from 'src/infrastructure/clients/milo/milo-client-v2'
+import { isSuccess, success } from 'src/building-blocks/types/result'
+import {
+  MiloClientV2,
+  TAILLE_PAGE_MAX_APIS_MILO
+} from 'src/infrastructure/clients/milo/milo-client-v2'
 import { MiloClientUtils } from 'src/infrastructure/clients/milo/milo-client-utils'
 import { testConfig } from 'test/utils/module-for-testing'
 import { DateService } from '../../../src/utils/date-service'
 import { ExternalApiLoggerService } from '../../../src/utils/external-api-logger.service'
 import { RateLimiterService } from '../../../src/utils/rate-limiter.service'
 import { stubClass } from '../../utils'
+import { unDetailSessionConseillerDto } from '../../fixtures/milo-dto.fixture'
+import { SessionConseillerDetailDto } from '../../../src/infrastructure/clients/dto/milo.dto'
 
 describe('MiloClientV2', () => {
   const configService = testConfig()
@@ -151,6 +156,53 @@ describe('MiloClientV2', () => {
           existeDejaChezMilo: false
         }
       })
+    })
+  })
+
+  describe('getSessionsConseillerParStructure', () => {
+    const uneSessionConseillerDto = (
+      id: number
+    ): SessionConseillerDetailDto => ({
+      ...unDetailSessionConseillerDto,
+      session: { ...unDetailSessionConseillerDto.session, id }
+    })
+
+    it("ne renvoie qu'une fois une session présente sur les deux pages", async () => {
+      // Given
+      const sessionsPage1 = Array.from(
+        { length: TAILLE_PAGE_MAX_APIS_MILO },
+        (_, index) => uneSessionConseillerDto(index + 1)
+      )
+      const sessionEnDouble = sessionsPage1[TAILLE_PAGE_MAX_APIS_MILO - 1]
+      const sessionPage2 = uneSessionConseillerDto(
+        TAILLE_PAGE_MAX_APIS_MILO + 1
+      )
+      const urlSessions = '/api-sessions/structures/1/sessions'
+      const parametres = `taillePage=${TAILLE_PAGE_MAX_APIS_MILO}&rechercheInscrits=true`
+      nock(MILO_BASE_URL)
+        .get(`${urlSessions}?${parametres}`)
+        .reply(200, {
+          page: 1,
+          nbSessions: TAILLE_PAGE_MAX_APIS_MILO + 1,
+          sessions: sessionsPage1
+        })
+        .get(`${urlSessions}?${parametres}&page=2`)
+        .reply(200, {
+          page: 2,
+          nbSessions: TAILLE_PAGE_MAX_APIS_MILO + 1,
+          sessions: [sessionEnDouble, sessionPage2]
+        })
+
+      // When
+      const result = await miloClient.getSessionsConseillerParStructure(
+        'idpToken',
+        '1',
+        'Europe/Paris',
+        { periode: {} }
+      )
+
+      // Then
+      expect(result).to.deep.equal(success([...sessionsPage1, sessionPage2]))
     })
   })
 
