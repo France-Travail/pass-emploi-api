@@ -289,7 +289,7 @@ export class SessionMiloHttpSqlRepository implements SessionMilo.Repository {
       dateCloture,
       dateModification
     }: { dateCloture: Date; dateModification: DateTime }
-  ): Promise<{ nombreSessionsCloses: number; nombreSessionsCreees: number }> {
+  ): Promise<SessionMilo.ResultatCloture> {
     const dateModificationSql = dateModification.toSQL()
     const idsSessionsUniques = Array.from(new Set(idsSessions))
 

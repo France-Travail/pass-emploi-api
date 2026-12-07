@@ -910,10 +910,7 @@ describe('SessionMiloHttpSqlRepository', () => {
     })
 
     describe('quand les sessions sont toutes différentes', () => {
-      let resultat: {
-        nombreSessionsCloses: number
-        nombreSessionsCreees: number
-      }
+      let resultat: SessionMilo.ResultatCloture
 
       beforeEach(async () => {
         // When

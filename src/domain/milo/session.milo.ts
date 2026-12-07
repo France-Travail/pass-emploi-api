@@ -322,7 +322,12 @@ export namespace SessionMilo {
       idsSessions: string[],
       idStructureMilo: string,
       dates: { dateCloture: Date; dateModification: DateTime }
-    ): Promise<{ nombreSessionsCloses: number; nombreSessionsCreees: number }>
+    ): Promise<ResultatCloture>
+  }
+
+  export interface ResultatCloture {
+    nombreSessionsCloses: number
+    nombreSessionsCreees: number
   }
 
   export enum Statut {
