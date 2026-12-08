@@ -8,7 +8,8 @@ import {
   buildCustomSuccessObject,
   customErrorObject,
   customLogLevel,
-  emitHandlerExecuted
+  emitHandlerExecuted,
+  pinoSerializers
 } from './logger.helpers'
 import { rootLogger } from './root-logger'
 
@@ -29,6 +30,7 @@ const customSuccessObject = buildCustomSuccessObject(() =>
 
 export const pinoHttpOptions = {
   logger: rootLogger,
+  serializers: { req: pinoSerializers.req },
   autoLogging: {
     ignore: (req: IncomingMessage): boolean =>
       req.url?.endsWith('/health') ?? false

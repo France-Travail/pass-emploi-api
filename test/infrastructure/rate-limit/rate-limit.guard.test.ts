@@ -314,6 +314,42 @@ describe('RateLimitGuard', () => {
     ])
   })
 
+  it('limite une route publique par IP de Forwarded', async () => {
+    // Given
+    const api = await demarrerApp()
+
+    // When
+    const statuts = []
+    for (let i = 0; i < 3; i++) {
+      const reponse = await api
+        .get('/rate-limit/public')
+        .set('forwarded', 'for=86.195.150.131')
+        .set('x-real-ip', '95.111.137.7')
+      statuts.push(reponse.status)
+    }
+    const reponseAutreIp = await api
+      .get('/rate-limit/public')
+      .set('forwarded', 'for=1.2.3.4')
+      .set('x-real-ip', '95.111.137.7')
+    statuts.push(reponseAutreIp.status)
+
+    // Then
+    expect(statuts).to.deep.equal([200, 200, 429, 200])
+    expect(logsRateLimitExceeded()).to.deep.equal([
+      [
+        {
+          context: 'RateLimitGuard',
+          event: { action: 'rate_limit_exceeded', outcome: 'failure' },
+          labels: { rate_limit: 'ip', rate_limit_palier: '1' },
+          url: { path: '/rate-limit/public' },
+          http: { request: { id: 'id-requete' } },
+          client: { ip: '86.195.150.131' }
+        },
+        'rate_limit_exceeded'
+      ]
+    ])
+  })
+
   it("ne limite jamais une route en clé d'API", async () => {
     // Given
     const api = await demarrerApp()
