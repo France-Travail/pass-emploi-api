@@ -268,6 +268,9 @@ import { GetRecherchesQueryHandler } from './application/queries/get-recherches.
 import { GetSuggestionsQueryHandler } from './application/queries/get-suggestions.query.handler.db'
 import { GetSuiviSemainePoleEmploiQueryHandler } from './application/queries/get-suivi-semaine-pole-emploi.query.handler'
 import { GetUtilisateurQueryHandler } from './application/queries/get-utilisateur.query.handler'
+import { EnregistrerVerificationStatutFTCommandHandler } from './application/commands/enregistrer-verification-statut-ft.command.handler'
+import { VerificationStatutFTRepositoryToken } from './domain/jeune/verification-statut-ft'
+import { VerificationStatutFTSqlRepository } from './infrastructure/repositories/jeune/verification-statut-ft-sql.repository.db'
 import { GetAccueilJeuneMiloQueryHandler } from './application/queries/milo/get-accueil-jeune-milo.query.handler.db'
 import { GetJeunesByStructureMiloQueryHandler } from './application/queries/milo/get-jeunes-by-structure-milo.query.handler.db'
 import { GetMonSuiviMiloQueryHandler } from './application/queries/milo/get-mon-suivi-jeune.milo.query.handler.db'
@@ -623,6 +626,10 @@ export const buildModuleMetadata = (): ModuleMetadata => ({
       useClass: TransactionSqlService
     },
     {
+      provide: VerificationStatutFTRepositoryToken,
+      useClass: VerificationStatutFTSqlRepository
+    },
+    {
       provide: APP_GUARD,
       useClass: RequeteJournaliseeGuard
     },
@@ -846,6 +853,7 @@ export function buildQueryCommandsProviders(): Provider[] {
     GetDetailJeuneQueryHandler,
     GetJeunesByEtablissementQueryHandler,
     GetUtilisateurQueryHandler,
+    EnregistrerVerificationStatutFTCommandHandler,
     UpdateJeuneCommandHandler,
     GetJeunesEtablissementV2QueryHandler,
     GetJeunesByStructureMiloQueryHandler,

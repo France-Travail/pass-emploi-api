@@ -45,6 +45,15 @@ export class UtilisateurQueryModel {
   type: Authentification.Type
 }
 
+// Lu par connect au refresh de token, sans le recopier dans les claims
+export class UtilisateurAvecStatutFTQueryModel extends UtilisateurQueryModel {
+  @ApiProperty({
+    description:
+      'Vrai si connect doit revérifier auprès de France Travail le statut du jeune non accompagné, puis appeler PUT /auth/users/:idAuthentification/dispositif'
+  })
+  doitVerifierStatutFT: boolean
+}
+
 export class ChatSecretsQueryModel {
   @ApiProperty()
   token: string
@@ -70,4 +79,11 @@ export function queryModelFromUtilisateur(
     type: utilisateur.type,
     roles: utilisateur.roles
   }
+}
+
+export function queryModelAvecStatutFT(
+  utilisateur: Authentification.Utilisateur,
+  doitVerifierStatutFT: boolean
+): UtilisateurAvecStatutFTQueryModel {
+  return { ...queryModelFromUtilisateur(utilisateur), doitVerifierStatutFT }
 }

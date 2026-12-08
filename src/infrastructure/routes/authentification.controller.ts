@@ -19,6 +19,7 @@ import {
   ApiSecurity,
   ApiTags
 } from '@nestjs/swagger'
+import { EnregistrerVerificationStatutFTCommandHandler } from '../../application/commands/enregistrer-verification-statut-ft.command.handler'
 import { UpdateUtilisateurInviteCommandHandler } from '../../application/commands/update-utilisateur-invite.command.handler'
 import {
   UpdateUtilisateurCommand,
@@ -28,6 +29,7 @@ import { GetChatSecretsQueryHandler } from '../../application/queries/get-chat-s
 import { GetUtilisateurQueryHandler } from '../../application/queries/get-utilisateur.query.handler'
 import {
   ChatSecretsQueryModel,
+  UtilisateurAvecStatutFTQueryModel,
   UtilisateurQueryModel
 } from '../../application/queries/query-models/authentification.query-model'
 import { Authentification } from '../../domain/authentification'
@@ -38,7 +40,8 @@ import { CustomSwaggerApiOAuth2 } from '../decorators/swagger.decorator'
 import { handleResult } from './result.handler'
 import {
   GetUtilisateurQueryParams,
-  PutUtilisateurPayload
+  PutUtilisateurPayload,
+  PutVerificationStatutFTPayload
 } from './validation/authentification.inputs'
 
 @Controller('auth')
@@ -49,7 +52,8 @@ export class AuthentificationController {
     private updateUtilisateurCommandHandler: UpdateUtilisateurCommandHandler,
     private updateUtilisateurInviteCommandHandler: UpdateUtilisateurInviteCommandHandler,
     private getUtilisateurQueryHandler: GetUtilisateurQueryHandler,
-    private getChatSecretsQueryHandler: GetChatSecretsQueryHandler
+    private getChatSecretsQueryHandler: GetChatSecretsQueryHandler,
+    private enregistrerVerificationStatutFTCommandHandler: EnregistrerVerificationStatutFTCommandHandler
   ) {}
 
   @SkipOidcAuth()
@@ -118,12 +122,12 @@ export class AuthentificationController {
   })
   @Get('users/:idAuthentification')
   @ApiResponse({
-    type: UtilisateurQueryModel
+    type: UtilisateurAvecStatutFTQueryModel
   })
   async getUtilisateur(
     @Param('idAuthentification') idAuthentification: string,
     @Query() queryParams: GetUtilisateurQueryParams
-  ): Promise<UtilisateurQueryModel> {
+  ): Promise<UtilisateurAvecStatutFTQueryModel> {
     const result = await this.getUtilisateurQueryHandler.execute({
       idAuthentification: idAuthentification,
       typeUtilisateur: queryParams.typeUtilisateur,
@@ -132,6 +136,39 @@ export class AuthentificationController {
         dispositif: queryParams.dispositif ?? null
       }
     })
+
+    return handleResult(result)
+  }
+
+  @SkipOidcAuth()
+  @UseGuards(ApiKeyAuthGuard)
+  @ApiSecurity('api_key')
+  @SetMetadata(
+    Authentification.METADATA_IDENTIFIER_API_KEY_PARTENAIRE,
+    Authentification.Partenaire.KEYCLOAK
+  )
+  @ApiOperation({
+    summary:
+      "Enregistre le statut France Travail d'un jeune non accompagné, vérifié par connect au refresh de token",
+    description:
+      "Corps : { dispositif: DEMANDEUR_D_EMPLOI | ESPACE_CANDIDAT } ou { echec: true }. Le dispositif n'est modifié que si le jeune est toujours non accompagné. Renvoie l'utilisateur avec son profil à jour, à recopier dans les tokens."
+  })
+  @Put('users/:idAuthentification/dispositif')
+  @ApiResponse({
+    type: UtilisateurAvecStatutFTQueryModel
+  })
+  async putVerificationStatutFT(
+    @Param('idAuthentification') idAuthentification: string,
+    @Body() payload: PutVerificationStatutFTPayload
+  ): Promise<UtilisateurAvecStatutFTQueryModel> {
+    const result =
+      await this.enregistrerVerificationStatutFTCommandHandler.execute({
+        idAuthentification,
+        resultat:
+          payload.echec === true
+            ? { echec: true }
+            : { dispositif: payload.dispositif! }
+      })
 
     return handleResult(result)
   }

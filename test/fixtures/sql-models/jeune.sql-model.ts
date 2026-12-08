@@ -62,7 +62,10 @@ export function unJeuneDto(args: JeuneDtoArgs = {}): AsSql<JeuneDto> {
     timezone: 'Europe/Paris',
     idStructureMilo: null,
     dateSignatureCGU: null,
-    peutVoirLeComptageDesHeures: null
+    peutVoirLeComptageDesHeures: null,
+    dateVerificationStatutFT: null,
+    dateEchecVerificationStatutFT: null,
+    statutFTAReverifier: false
   }
 
   return { ...defaults, ...reste }

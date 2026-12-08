@@ -307,6 +307,9 @@ export class JeuneSqlRepository implements Jeune.Repository {
         | 'idStructureMilo'
         | 'dateSignatureCGU'
         | 'peutVoirLeComptageDesHeures'
+        | 'dateVerificationStatutFT'
+        | 'dateEchecVerificationStatutFT'
+        | 'statutFTAReverifier'
       > = {
         id: jeune.id,
         nom: jeune.lastName,

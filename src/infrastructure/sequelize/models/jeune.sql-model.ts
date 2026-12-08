@@ -209,6 +209,24 @@ export class JeuneDto extends Model {
     type: DataType.BOOLEAN
   })
   peutVoirLeComptageDesHeures?: boolean | null
+
+  @Column({
+    field: 'date_verification_statut_ft',
+    type: DataType.DATE
+  })
+  dateVerificationStatutFT?: Date | null
+
+  @Column({
+    field: 'date_echec_verification_statut_ft',
+    type: DataType.DATE
+  })
+  dateEchecVerificationStatutFT?: Date | null
+
+  @Column({
+    field: 'statut_ft_a_reverifier',
+    type: DataType.BOOLEAN
+  })
+  statutFTAReverifier?: boolean
 }
 
 @Table({
