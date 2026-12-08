@@ -169,9 +169,37 @@ export class JeuneSqlRepository implements Jeune.Repository {
       timezone: jeune.configuration.fuseauHoraire ?? null,
       dateSignatureCGU: jeune.dateSignatureCGU?.toJSDate() ?? null,
       dispositif: jeune.dispositif ?? null,
-      peutVoirLeComptageDesHeures: jeune.peutVoirLeComptageDesHeures ?? null
+      peutVoirLeComptageDesHeures: jeune.peutVoirLeComptageDesHeures ?? null,
+      ...(jeune.creeSansConseiller ? { creeSansConseiller: true } : {})
     }
     await JeuneSqlModel.upsert(jeuneDto)
+  }
+
+  // En SQL : save() ne remet pas id_conseiller à null pour un jeune sans
+  // conseiller (il peut avoir été lu sans lui). La requête rejoint la
+  // transaction CLS de l'appelant.
+  async rendreAutonome(jeune: Jeune): Promise<void> {
+    await this.sequelize.query(
+      `UPDATE jeune
+       SET id_conseiller = NULL,
+           id_conseiller_initial = NULL,
+           structure = :structure,
+           dispositif = :dispositif,
+           notifications_messages = :messages,
+           notifications_creation_action_conseiller = :creationActionConseiller,
+           peut_voir_le_comptage_des_heures = :peutVoirLeComptageDesHeures
+       WHERE id = :idJeune`,
+      {
+        replacements: {
+          idJeune: jeune.id,
+          structure: jeune.structure,
+          dispositif: jeune.dispositif,
+          messages: jeune.preferences.messages,
+          creationActionConseiller: jeune.preferences.creationActionConseiller,
+          peutVoirLeComptageDesHeures: jeune.peutVoirLeComptageDesHeures ?? null
+        }
+      }
+    )
   }
 
   // En SQL pour que la date la plus ancienne gagne même si deux reprises
@@ -331,6 +359,7 @@ export class JeuneSqlRepository implements Jeune.Repository {
         | 'idStructureMilo'
         | 'dateSignatureCGU'
         | 'peutVoirLeComptageDesHeures'
+        | 'creeSansConseiller'
       > = {
         id: jeune.id,
         nom: jeune.lastName,

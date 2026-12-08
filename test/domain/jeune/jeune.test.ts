@@ -121,4 +121,46 @@ describe('Jeune', () => {
       ).to.throw()
     })
   })
+
+  describe('rendreAutonome', () => {
+    it('retire le conseiller, coupe messages et actions conseiller, repasse en espace candidat FT', () => {
+      // Given
+      const jeune = unJeune({
+        structure: Profil.Structure.CONSEIL_DEPARTEMENTAL,
+        dispositif: null,
+        creeSansConseiller: true,
+        conseillerInitial: { id: 'conseiller-initial' }
+      })
+
+      // When
+      const autonome = Jeune.rendreAutonome(jeune)
+
+      // Then
+      expect(autonome).to.deep.equal({
+        ...jeune,
+        conseiller: undefined,
+        conseillerInitial: undefined,
+        structure: Profil.Structure.FRANCE_TRAVAIL,
+        dispositif: Profil.Dispositif.ESPACE_CANDIDAT,
+        peutVoirLeComptageDesHeures: false,
+        preferences: {
+          ...jeune.preferences,
+          messages: false,
+          creationActionConseiller: false
+        }
+      })
+    })
+  })
+
+  describe('estVenuSeul', () => {
+    it('vrai pour un compte créé sans conseiller', () => {
+      expect(
+        Jeune.estVenuSeul(unJeune({ creeSansConseiller: true }))
+      ).to.be.true()
+    })
+
+    it('faux pour un jeune créé par son conseiller', () => {
+      expect(Jeune.estVenuSeul(unJeune())).to.be.false()
+    })
+  })
 })

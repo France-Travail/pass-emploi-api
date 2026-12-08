@@ -239,6 +239,60 @@ describe('ArchiverJeuneCommandHandler', () => {
     })
   })
 
+  describe('handle, jeune venu seul avant sa reprise par un conseiller', () => {
+    const jeuneVenuSeul = unJeune({
+      id: 'idJeune',
+      structure: Profil.Structure.FRANCE_TRAVAIL,
+      dispositif: Profil.Dispositif.CEJ,
+      creeSansConseiller: true
+    })
+    const command: ArchiverJeuneCommand = {
+      idJeune: 'idJeune',
+      motif: ArchiveJeune.MotifSuppression.CONTRAT_ARRIVE_A_ECHEANCE,
+      dateFinAccompagnement: uneDatetime()
+    }
+
+    beforeEach(async () => {
+      archivageJeuneRepository.archiver.resolves(emptySuccess())
+      jeuneRepository.get.withArgs('idJeune').resolves(jeuneVenuSeul)
+
+      // When
+      await archiverJeuneCommandHandler.handle(command)
+    })
+
+    it('garde son compte et son utilisateur IdP', () => {
+      expect(jeuneRepository.supprimer).not.to.have.been.called()
+      expect(
+        authentificationRepository.deleteUtilisateurIdp
+      ).not.to.have.been.called()
+    })
+
+    it('le rend autonome : sans conseiller, en espace candidat', () => {
+      expect(jeuneRepository.rendreAutonome).to.have.been.calledOnceWithExactly(
+        Jeune.rendreAutonome(jeuneVenuSeul)
+      )
+    })
+
+    it('archive les stats de fin d’accompagnement', () => {
+      expect(archivageJeuneRepository.archiver).to.have.been.calledOnce()
+      expect(archivageJeuneRepository.archiver.firstCall.args[0]).to.include({
+        idJeune: 'idJeune',
+        motif: command.motif,
+        dispositif: Profil.Dispositif.CEJ
+      })
+    })
+
+    it('supprime le chat avec l’ancien conseiller', () => {
+      expect(chatRepository.supprimerChat).to.have.been.calledWithExactly(
+        'idJeune'
+      )
+    })
+
+    it("n'envoie pas le mail de suppression de compte", () => {
+      expect(mailService.envoyerEmailJeuneArchive).not.to.have.been.called()
+    })
+  })
+
   describe('monitor', () => {
     it('autorise un conseiller pour son jeune', () => {
       // When

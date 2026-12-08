@@ -81,8 +81,65 @@ export class ArchiverJeuneCommandHandler extends CommandHandler<
     const verificationDate = this.verifierDateFinAccompagnement(command, jeune)
     if (isFailure(verificationDate)) return verificationDate
 
+    if (Jeune.estVenuSeul(jeune)) {
+      return this.rendreAutonome(command, jeune)
+    }
+
     await this.authentificationRepository.deleteUtilisateurIdp(command.idJeune)
 
+    const resultArchiver = await this.archiver(command, jeune)
+    if (isFailure(resultArchiver)) return resultArchiver
+
+    await this.jeuneRepository.supprimer(command.idJeune)
+    this.supprimerLeChat(command.idJeune)
+
+    this.mailService
+      .envoyerEmailJeuneArchive(jeune, command.motif, command.commentaire)
+      .catch(e =>
+        rootLogger.error(
+          {
+            context: 'ArchiverJeuneCommandHandler',
+            labels: { jeune_id: command.idJeune, etape: 'mail' },
+            error: toEcsError(e)
+          },
+          "Échec lors de l'envoi du mail au jeune"
+        )
+      )
+
+    return emptySuccess()
+  }
+
+  // Jeune venu seul avant d'être repris par un conseiller : il garde son
+  // compte, son plan d'action et son questionnaire, et redevient non
+  // accompagné. L'archive garde les stats de fin d'accompagnement.
+  private async rendreAutonome(
+    command: ArchiverJeuneCommand,
+    jeune: Jeune
+  ): Promise<Result> {
+    const resultArchiver = await this.archiver(command, jeune)
+    if (isFailure(resultArchiver)) return resultArchiver
+
+    await this.jeuneRepository.rendreAutonome(Jeune.rendreAutonome(jeune))
+    this.supprimerLeChat(command.idJeune)
+
+    rootLogger.info(
+      {
+        context: 'ArchiverJeuneCommandHandler',
+        event: { action: 'jeune_rendu_autonome', outcome: 'success' },
+        labels: {
+          jeune_id: command.idJeune,
+          ancien_dispositif: jeune.dispositif ?? 'null'
+        }
+      },
+      'jeune_rendu_autonome'
+    )
+    return emptySuccess()
+  }
+
+  private async archiver(
+    command: ArchiverJeuneCommand,
+    jeune: Jeune
+  ): Promise<Result> {
     const metadonneesArchive: ArchiveJeune.Metadonnees = {
       idJeune: command.idJeune,
       email: jeune.email,
@@ -101,41 +158,24 @@ export class ArchiverJeuneCommandHandler extends CommandHandler<
     }
 
     try {
-      const resultArchiver =
-        await this.archiveJeuneRepository.archiver(metadonneesArchive)
-      if (isFailure(resultArchiver)) {
-        return resultArchiver
-      }
+      return await this.archiveJeuneRepository.archiver(metadonneesArchive)
     } catch (e) {
       this.logger.error(e)
+      return emptySuccess()
     }
+  }
 
-    await this.jeuneRepository.supprimer(command.idJeune)
-    this.chatRepository.supprimerChat(command.idJeune).catch(e =>
+  private supprimerLeChat(idJeune: string): void {
+    this.chatRepository.supprimerChat(idJeune).catch(e =>
       rootLogger.error(
         {
           context: 'ArchiverJeuneCommandHandler',
-          labels: { jeune_id: command.idJeune, etape: 'chat' },
+          labels: { jeune_id: idJeune, etape: 'chat' },
           error: toEcsError(e)
         },
         'Échec lors de la suppression du chat du jeune'
       )
     )
-
-    this.mailService
-      .envoyerEmailJeuneArchive(jeune, command.motif, command.commentaire)
-      .catch(e =>
-        rootLogger.error(
-          {
-            context: 'ArchiverJeuneCommandHandler',
-            labels: { jeune_id: command.idJeune, etape: 'mail' },
-            error: toEcsError(e)
-          },
-          "Échec lors de l'envoi du mail au jeune"
-        )
-      )
-
-    return emptySuccess()
   }
 
   async monitor(utilisateur: Authentification.Utilisateur): Promise<void> {

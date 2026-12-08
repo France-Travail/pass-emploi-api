@@ -12,6 +12,7 @@ export const unJeune = (
     | 'dateFinCEJ'
     | 'dateSignatureCGU'
     | 'peutVoirLeComptageDesHeures'
+    | 'creeSansConseiller'
   >
 > => {
   const defaults: Required<
@@ -21,6 +22,7 @@ export const unJeune = (
       | 'dateFinCEJ'
       | 'dateSignatureCGU'
       | 'peutVoirLeComptageDesHeures'
+      | 'creeSansConseiller'
     >
   > = {
     id: 'ABCDE',
