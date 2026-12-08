@@ -28,6 +28,8 @@ export class ActionAuthorizer {
     }
 
     const jeune = await this.jeuneRepository.get(idJeune)
+    // Jeune inexistant ou suivi par un autre conseiller : même réponse,
+    // pour ne pas révéler l'existence d'un jeune hors du portefeuille.
     return jeune?.idConseiller === utilisateur.id
       ? emptySuccess()
       : failure(new DroitsInsuffisantsError())

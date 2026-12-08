@@ -10,6 +10,8 @@ import { Utilisateur } from './utilisateur'
 
 export const ActionRepositoryToken = 'Action.Repository'
 
+// Action = démarche que le jeune doit réaliser avant une date d'échéance
+// (ex. « Mettre à jour mon CV »). Créée par le jeune ou par son conseiller.
 export interface Action {
   id: string
   idJeune: string
@@ -96,6 +98,7 @@ export namespace Action {
       description: modifications.description ?? action.description,
       dateEcheance: modifications.dateEcheance ?? action.dateEcheance,
       statut,
+      // La date de fin réelle suit le statut : posée à la clôture, retirée à la réouverture.
       dateFinReelle:
         statut === Statut.TERMINEE
           ? (action.dateFinReelle ?? maintenant)

@@ -11,6 +11,7 @@ export interface MettreAJourPushTokenCommand {
   token: string
 }
 
+// L'app mobile transmet le token de l'appareil à chaque connexion.
 @Injectable()
 export class MettreAJourPushTokenCommandHandler extends CommandHandler<MettreAJourPushTokenCommand> {
   constructor(
@@ -21,6 +22,7 @@ export class MettreAJourPushTokenCommandHandler extends CommandHandler<MettreAJo
     super('MettreAJourPushTokenCommandHandler')
   }
 
+  // Seul le jeune lui-même enregistre le token de son appareil.
   protected async authorize(
     command: MettreAJourPushTokenCommand,
     utilisateur: Utilisateur

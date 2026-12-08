@@ -5,6 +5,7 @@ export const NotificationServiceToken = 'Notification.Service'
 
 export namespace Notification {
   export enum Type {
+    // L'app mobile ouvre le détail de l'action au clic sur la notification.
     DETAIL_ACTION = 'DETAIL_ACTION'
   }
 
