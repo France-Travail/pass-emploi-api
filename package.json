@@ -1,0 +1,66 @@
+{
+  "name": "mini-pass-emploi-api",
+  "version": "0.1.0",
+  "description": "Version réduite de l'API Pass Emploi",
+  "private": true,
+  "license": "UNLICENSED",
+  "packageManager": "yarn@4.9.2",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "db": "docker compose up -d minidb miniredis && scripts/attendre-postgres.sh minidb && yarn db:migration",
+    "db:migration": "dotenv -e .env -- sequelize db:migrate",
+    "db:seed": "dotenv -e .env -- sequelize db:seed:all",
+    "start": "yarn db && ts-node src/main.ts",
+    "start:worker": "yarn db && IS_WEB=false IS_WORKER=true ts-node src/main.ts",
+    "start:prod": "node dist/main.js",
+    "start:prod:worker": "IS_WEB=false IS_WORKER=true node dist/main.js",
+    "test": "TZ=UTC mocha 'test/**/*.test.ts' --ignore 'test/**/*.db.test.ts' --exit",
+    "test:db": "docker compose up -d minitestdb minitestredis && scripts/attendre-postgres.sh minitestdb && DATABASE_URL=postgresql://test:test@localhost:56442/test sequelize db:migrate && TZ=UTC mocha 'test/**/*.db.test.ts' --exit --timeout 10000",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write 'src/**/*.ts' 'test/**/*.ts'"
+  },
+  "mocha": {
+    "require": [
+      "ts-node/register",
+      "./test/setup.ts"
+    ]
+  },
+  "dependencies": {
+    "@nestjs/common": "11.2.1",
+    "@nestjs/config": "4.0.4",
+    "@nestjs/core": "11.2.1",
+    "@nestjs/platform-express": "11.2.1",
+    "bull": "4.16.5",
+    "class-transformer": "0.5.1",
+    "class-validator": "0.15.1",
+    "firebase-admin": "^14.5.0",
+    "jose": "6.2.15",
+    "luxon": "3.7.2",
+    "pg": "8.23.1",
+    "reflect-metadata": "0.2.2",
+    "rxjs": "7.8.2",
+    "sequelize": "^6.37.8",
+    "sequelize-typescript": "2.1.6"
+  },
+  "devDependencies": {
+    "@nestjs/testing": "11.2.1",
+    "@types/chai": "^5.2.3",
+    "@types/express": "^5.0.6",
+    "@types/luxon": "^3.7.6",
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^22",
+    "@types/pg": "^8",
+    "@types/sinon": "^22.0.2",
+    "@types/supertest": "^7.2.1",
+    "chai": "^6.3.0",
+    "dotenv-cli": "^11.1.0",
+    "mocha": "^12.0.3",
+    "nock": "^15.0.7",
+    "prettier": "^3.10.2",
+    "sequelize-cli": "6.6.5",
+    "sinon": "22.1.0",
+    "supertest": "^7.3.2",
+    "ts-node": "^10.9.2",
+    "typescript": "^5.9.3"
+  }
+}

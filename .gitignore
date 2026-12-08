@@ -1,0 +1,15 @@
+/dist
+/node_modules
+/.yarn/*
+!/.yarn/releases
+*.log
+.DS_Store
+.env
+/scripts/node_modules
+/scripts/.yarn/*
+!/scripts/.yarn/releases
+.environment
+.eslintcache
+.idea/
+.nyc_output/
+coverage/
