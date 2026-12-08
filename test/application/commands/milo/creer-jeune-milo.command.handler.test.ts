@@ -9,7 +9,9 @@ import {
 } from '../../../../src/application/commands/milo/creer-jeune-milo.command.handler'
 import {
   DossierExisteDejaError,
+  EmailDejaUtiliseError,
   EmailExisteDejaMiloError,
+  JeuneSansConseillerARattacherError,
   ErreurHttp,
   MauvaiseCommandeError,
   NonTrouveError
@@ -18,6 +20,7 @@ import {
   emptySuccess,
   failure,
   isSuccess,
+  Result,
   success
 } from '../../../../src/building-blocks/types/result'
 import { Authentification } from '../../../../src/domain/authentification'
@@ -29,12 +32,14 @@ import { DateService } from '../../../../src/utils/date-service'
 import { IdService } from '../../../../src/utils/id-service'
 import { unUtilisateurConseiller } from '../../../fixtures/authentification.fixture'
 import { unConseiller } from '../../../fixtures/conseiller.fixture'
-import { unJeune } from '../../../fixtures/jeune.fixture'
+import { unJeune, unJeuneSansConseiller } from '../../../fixtures/jeune.fixture'
+import { Evenement, EvenementService } from '../../../../src/domain/evenement'
 import { createSandbox, expect, StubbedClass, stubClass } from '../../../utils'
 import { unDossierMilo } from '../../../fixtures/milo.fixture'
 import { OidcClient } from '../../../../src/infrastructure/clients/oidc-client.db'
 import { TIMEZONE_PAR_DEFAUT } from 'src/domain/jeune/configuration-application'
 import { Profil } from '../../../../src/domain/profil'
+import { Transaction } from '../../../../src/building-blocks/transaction'
 
 const idPartenaire = 'idDossier'
 
@@ -50,6 +55,8 @@ describe('CreerJeuneMiloCommandHandler', () => {
   let chatRepository: StubbedType<Chat.Repository>
   let conseillerAuthorizer: StubbedClass<ConseillerAuthorizer>
   let oidcClient: StubbedClass<OidcClient>
+  let evenementService: StubbedClass<EvenementService>
+  let transactionService: StubbedType<Transaction.Service>
   const accessToken = 'accessToken'
   const idpToken = 'idpToken'
 
@@ -71,6 +78,11 @@ describe('CreerJeuneMiloCommandHandler', () => {
       .resolves(failure(new NonTrouveError('Dossier Milo', idPartenaire)))
     oidcClient = stubClass(OidcClient)
     oidcClient.exchangeToken.withArgs(accessToken).resolves(idpToken)
+    evenementService = stubClass(EvenementService)
+    transactionService = stubInterface(sandbox)
+    transactionService.executer.callsFake((operation: () => Promise<Result>) =>
+      operation()
+    )
     creerJeuneMiloCommandHandler = new CreerJeuneMiloCommandHandler(
       conseillerAuthorizer,
       miloRepository,
@@ -79,7 +91,9 @@ describe('CreerJeuneMiloCommandHandler', () => {
       conseillerRepository,
       chatRepository,
       new Jeune.Factory(dateService, idService),
-      oidcClient
+      oidcClient,
+      evenementService,
+      transactionService
     )
   })
 
@@ -140,6 +154,310 @@ describe('CreerJeuneMiloCommandHandler', () => {
         expect(result).to.deep.equal(
           failure(new EmailExisteDejaMiloError(command.email))
         )
+      })
+    })
+    describe('quand un jeune non accompagné existe avec cet email', () => {
+      const utilisateurConseiller = unUtilisateurConseiller()
+      const jeuneNonAccompagne = unJeuneSansConseiller({
+        id: 'id-jeune-non-accompagne',
+        firstName: 'Kenji',
+        lastName: 'Girac',
+        email: 'kenji@plop.io',
+        structure: Profil.Structure.FRANCE_TRAVAIL,
+        dispositif: Profil.Dispositif.DEMANDEUR_D_EMPLOI,
+        idPartenaire: undefined,
+        dateSignatureCGU: date,
+        preferences: {
+          partageFavoris: true,
+          alertesOffres: false,
+          messages: false,
+          creationActionConseiller: false,
+          rendezVousSessions: true,
+          rappelActions: true,
+          actualitesMilo: false
+        }
+      })
+      const commandeRattachement = (
+        dispositif: Profil.DispositifMilo,
+        peutVoirLeCompteurDesHeures: boolean
+      ): CreerJeuneMiloCommand => ({
+        idPartenaire,
+        nom: 'GIRAC',
+        prenom: 'Kenji',
+        email: 'kenji@plop.io',
+        idConseiller: 'idConseiller',
+        dispositif,
+        peutVoirLeCompteurDesHeures,
+        confirmerRattachement: true,
+        accessToken
+      })
+
+      beforeEach(() => {
+        jeuneRepository.getByEmail
+          .withArgs('kenji@plop.io')
+          .resolves(jeuneNonAccompagne)
+        miloRepository.creerJeune.withArgs(idPartenaire).resolves(
+          success({
+            idAuthentification: 'sub-milo',
+            existeDejaChezMilo: false
+          })
+        )
+        miloRepository.getDossier.resolves(success(unDossierMilo()))
+        authentificationRepository.remplacerIdAuthentificationJeune.resolves(
+          true
+        )
+      })
+
+      it('rattache le jeune existant à la Mission Locale en gardant son id', async () => {
+        // When
+        const result = await creerJeuneMiloCommandHandler.handle(
+          commandeRattachement(Profil.Dispositif.CEJ, true),
+          utilisateurConseiller
+        )
+
+        // Then
+        const jeuneRattache: Jeune = {
+          ...jeuneNonAccompagne,
+          conseiller: {
+            id: conseiller.id,
+            lastName: conseiller.lastName,
+            firstName: conseiller.firstName,
+            email: conseiller.email
+          },
+          conseillerInitial: undefined,
+          structure: Profil.Structure.MILO,
+          dispositif: Profil.Dispositif.CEJ,
+          idPartenaire,
+          peutVoirLeComptageDesHeures: true,
+          preferences: {
+            ...jeuneNonAccompagne.preferences,
+            messages: true,
+            creationActionConseiller: true,
+            actualitesMilo: true
+          }
+        }
+        expect(jeuneRepository.save).to.have.been.calledOnceWithExactly(
+          jeuneRattache
+        )
+        expect(
+          authentificationRepository.remplacerIdAuthentificationJeune
+        ).to.have.been.calledOnceWithExactly(
+          'id-jeune-non-accompagne',
+          'sub-milo'
+        )
+        expect(transactionService.executer).to.have.been.calledOnce()
+        expect(authentificationRepository.updateJeune).not.to.have.been.called()
+        expect(
+          chatRepository.initializeChatIfNotExists
+        ).to.have.been.calledWith('id-jeune-non-accompagne', conseiller.id)
+        expect(miloRepository.save).to.have.been.calledOnceWith(jeuneRattache)
+        expect(evenementService.creer).to.have.been.calledOnceWithExactly(
+          Evenement.Code.COMPTE_RATTACHE_MILO,
+          utilisateurConseiller
+        )
+        expect(result).to.deep.equal(
+          success({
+            id: 'id-jeune-non-accompagne',
+            prenom: 'Kenji',
+            nom: 'Girac'
+          })
+        )
+      })
+
+      it("demande une confirmation sans appeler i-milo ni rien modifier quand le rattachement n'est pas confirmé", async () => {
+        // When
+        const result = await creerJeuneMiloCommandHandler.handle(
+          {
+            ...commandeRattachement(Profil.Dispositif.CEJ, true),
+            confirmerRattachement: undefined
+          },
+          utilisateurConseiller
+        )
+
+        // Then
+        expect(result).to.deep.equal(
+          failure(new JeuneSansConseillerARattacherError('Kenji', 'Girac'))
+        )
+        expect(oidcClient.exchangeToken).not.to.have.been.called()
+        expect(miloRepository.creerJeune).not.to.have.been.called()
+        expect(jeuneRepository.save).not.to.have.been.called()
+        expect(
+          authentificationRepository.remplacerIdAuthentificationJeune
+        ).not.to.have.been.called()
+        expect(
+          chatRepository.initializeChatIfNotExists
+        ).not.to.have.been.called()
+        expect(evenementService.creer).not.to.have.been.called()
+      })
+
+      it("refuse sans révéler l'identité du compte quand ni le nom ni le prénom ne correspondent", async () => {
+        // When
+        const result = await creerJeuneMiloCommandHandler.handle(
+          {
+            ...commandeRattachement(Profil.Dispositif.CEJ, true),
+            nom: 'Dupont',
+            prenom: 'Marie'
+          },
+          utilisateurConseiller
+        )
+
+        // Then
+        expect(result).to.deep.equal(failure(new EmailDejaUtiliseError()))
+        expect(miloRepository.creerJeune).not.to.have.been.called()
+        expect(jeuneRepository.save).not.to.have.been.called()
+      })
+
+      it('accepte le rattachement quand le nom et le prénom correspondent, sans tenir compte des accents, de la casse ni des espaces', async () => {
+        // When
+        const result = await creerJeuneMiloCommandHandler.handle(
+          {
+            ...commandeRattachement(Profil.Dispositif.CEJ, true),
+            nom: ' girac ',
+            prenom: '  KÉNJI '
+          },
+          utilisateurConseiller
+        )
+
+        // Then
+        expect(isSuccess(result)).to.be.true()
+      })
+
+      it('refuse quand seul le prénom correspond', async () => {
+        // When
+        const result = await creerJeuneMiloCommandHandler.handle(
+          {
+            ...commandeRattachement(Profil.Dispositif.CEJ, true),
+            nom: 'Martin'
+          },
+          utilisateurConseiller
+        )
+
+        // Then
+        expect(result).to.deep.equal(failure(new EmailDejaUtiliseError()))
+        expect(miloRepository.creerJeune).not.to.have.been.called()
+      })
+
+      it('refuse et ne trace rien quand le jeune vient d’être rattaché par une requête concurrente', async () => {
+        // Given
+        authentificationRepository.remplacerIdAuthentificationJeune.resolves(
+          false
+        )
+
+        // When
+        const result = await creerJeuneMiloCommandHandler.handle(
+          commandeRattachement(Profil.Dispositif.CEJ, true),
+          utilisateurConseiller
+        )
+
+        // Then
+        expect(result).to.deep.equal(
+          failure(
+            new EmailExisteDejaMiloError('kenji@plop.io', conseiller.email)
+          )
+        )
+        expect(
+          chatRepository.initializeChatIfNotExists
+        ).not.to.have.been.called()
+        expect(evenementService.creer).not.to.have.been.called()
+      })
+
+      it("refuse le rattachement quand i-milo ne renvoie pas d'identifiant", async () => {
+        // Given
+        miloRepository.creerJeune
+          .withArgs(idPartenaire)
+          .resolves(success({ existeDejaChezMilo: false }))
+
+        // When
+        const result = await creerJeuneMiloCommandHandler.handle(
+          commandeRattachement(Profil.Dispositif.CEJ, true),
+          utilisateurConseiller
+        )
+
+        // Then
+        expect(result).to.deep.equal(
+          failure(
+            new MauvaiseCommandeError(
+              "Le compte Mission Locale du jeune n'a pas pu être identifié, veuillez contacter le support."
+            )
+          )
+        )
+        expect(jeuneRepository.save).not.to.have.been.called()
+        expect(
+          authentificationRepository.remplacerIdAuthentificationJeune
+        ).not.to.have.been.called()
+      })
+
+      it("renvoie un succès même si l'enregistrement de l'événement échoue", async () => {
+        // Given
+        evenementService.creer.rejects(new Error('base indisponible'))
+
+        // When
+        const result = await creerJeuneMiloCommandHandler.handle(
+          commandeRattachement(Profil.Dispositif.CEJ, true),
+          utilisateurConseiller
+        )
+
+        // Then
+        expect(isSuccess(result)).to.be.true()
+      })
+
+      it("n'affiche pas le compteur des heures en PACEA même si la case est cochée", async () => {
+        // When
+        await creerJeuneMiloCommandHandler.handle(
+          commandeRattachement(Profil.Dispositif.PACEA, true),
+          utilisateurConseiller
+        )
+
+        // Then
+        const jeuneSauvegarde: Jeune = jeuneRepository.save.firstCall.args[0]
+        expect(jeuneSauvegarde.dispositif).to.equal(Profil.Dispositif.PACEA)
+        expect(jeuneSauvegarde.peutVoirLeComptageDesHeures).to.equal(false)
+      })
+
+      it("ne modifie pas le jeune quand l'appel i-milo échoue", async () => {
+        // Given
+        const echec = failure(new ErreurHttp('kenji@plop.io', 400))
+        miloRepository.creerJeune.withArgs(idPartenaire).resolves(echec)
+
+        // When
+        const result = await creerJeuneMiloCommandHandler.handle(
+          commandeRattachement(Profil.Dispositif.CEJ, true),
+          utilisateurConseiller
+        )
+
+        // Then
+        expect(result).to.deep.equal(echec)
+        expect(jeuneRepository.save).not.to.have.been.called()
+        expect(
+          authentificationRepository.remplacerIdAuthentificationJeune
+        ).not.to.have.been.called()
+        expect(evenementService.creer).not.to.have.been.called()
+      })
+
+      it('refuse le rattachement quand le dossier i-milo est déjà rattaché', async () => {
+        // Given
+        const jeuneDuDossier = unJeune()
+        miloRepository.getByIdDossier
+          .withArgs(idPartenaire)
+          .resolves(success(jeuneDuDossier))
+
+        // When
+        const result = await creerJeuneMiloCommandHandler.handle(
+          commandeRattachement(Profil.Dispositif.CEJ, true),
+          utilisateurConseiller
+        )
+
+        // Then
+        expect(result).to.deep.equal(
+          failure(
+            new DossierExisteDejaError(
+              idPartenaire,
+              'kenji@plop.io',
+              jeuneDuDossier.conseiller.email
+            )
+          )
+        )
+        expect(jeuneRepository.save).not.to.have.been.called()
       })
     })
     describe('quand il existe déjà un jeune avec cet id dossier', () => {

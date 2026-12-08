@@ -69,6 +69,7 @@ export namespace Evenement {
     COMPTE_ARCHIVE = 'COMPTE_ARCHIVE',
     COMPTE_CREE = 'COMPTE_CREE',
     COMPTE_INVITE_REPRIS = 'COMPTE_INVITE_REPRIS',
+    COMPTE_RATTACHE_MILO = 'COMPTE_RATTACHE_MILO',
     LISTE_DIFFUSION_CREEE = 'LISTE_DIFFUSION_CREEE',
     LISTE_DIFFUSION_MODIFIEE = 'LISTE_DIFFUSION_MODIFIEE',
     LISTE_DIFFUSION_SUPPRIMEE = 'LISTE_DIFFUSION_SUPPRIMEE',
@@ -397,6 +398,10 @@ const evenements: {
   [Evenement.Code.COMPTE_INVITE_REPRIS]: {
     categorie: 'Compte',
     action: 'Reprise invité'
+  },
+  [Evenement.Code.COMPTE_RATTACHE_MILO]: {
+    categorie: 'Compte',
+    action: 'Rattachement Mission Locale'
   },
   [Evenement.Code.LISTE_DIFFUSION_CREEE]: {
     categorie: 'Liste de diffusion',

@@ -694,6 +694,7 @@ export class DesarchivageJeuneService {
       idAuthentification: (archive.nettoyageIdp === 'A_REVOQUER'
         ? archive.idAuthentification
         : null) as unknown as string,
+      idAuthentificationPrecedent: null,
       pushNotificationToken: null,
       dateDerniereActivite: null,
       appVersion: null,

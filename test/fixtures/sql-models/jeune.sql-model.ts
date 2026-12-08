@@ -47,6 +47,7 @@ export function unJeuneDto(args: JeuneDtoArgs = {}): AsSql<JeuneDto> {
     email: 'john.doe@plop.io',
     ...couple,
     idAuthentification: 'un-id',
+    idAuthentificationPrecedent: null,
     dateDerniereConnexion: uneDatetime().toJSDate(),
     idPartenaire: '1234',
     appVersion: '1.8.1',

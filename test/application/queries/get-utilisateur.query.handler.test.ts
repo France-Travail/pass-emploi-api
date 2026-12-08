@@ -12,7 +12,11 @@ import {
 import { failure, success } from '../../../src/building-blocks/types/result'
 import { createSandbox, expect } from '../../utils'
 import { queryModelFromUtilisateur } from '../../../src/application/queries/query-models/authentification.query-model'
-import { NonTrouveError } from '../../../src/building-blocks/types/domain-error'
+import {
+  NonTraitableError,
+  NonTraitableReason,
+  NonTrouveError
+} from '../../../src/building-blocks/types/domain-error'
 import { Profil } from '../../../src/domain/profil'
 import { unProfilFT, unProfilMilo } from '../../fixtures/profil.fixture'
 
@@ -159,6 +163,42 @@ describe('GetUtilisateurQueryHandler', () => {
       // Then
       expect(result).to.deep.equal(
         failure(new NonTrouveError('Utilisateur', query.idAuthentification))
+      )
+    })
+    it("retourne non traitable quand l'identifiant est l'ancien d'un jeune rattaché à une Mission Locale", async () => {
+      // Given
+      const query: GetUtilisateurQuery = {
+        idAuthentification: 'sub-france-travail',
+        typeUtilisateur: Authentification.Type.JEUNE,
+        profil: unProfilFT()
+      }
+      authentificationRepository.getJeuneByStructureEtDispositifs
+        .withArgs(query.idAuthentification, {
+          structure: query.profil.structure
+        })
+        .returns(undefined)
+      authentificationRepository.getJeuneMiloByIdAuthentificationPrecedent
+        .withArgs(query.idAuthentification)
+        .resolves(
+          unUtilisateurJeune({
+            idAuthentification: 'sub-milo',
+            idAuthentificationPrecedent: query.idAuthentification,
+            profil: unProfilMilo()
+          })
+        )
+
+      // When
+      const result = await getUtilisateurQueryHandler.handle(query)
+
+      // Then
+      expect(result).to.deep.equal(
+        failure(
+          new NonTraitableError(
+            'Utilisateur',
+            query.idAuthentification,
+            NonTraitableReason.UTILISATEUR_RATTACHE_MILO
+          )
+        )
       )
     })
   })

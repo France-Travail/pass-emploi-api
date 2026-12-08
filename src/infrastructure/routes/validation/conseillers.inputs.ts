@@ -109,6 +109,14 @@ export class CreerJeuneMiloPayload {
   @ApiProperty()
   @IsBoolean()
   peutVoirLeCompteurDesHeures: boolean
+
+  @ApiPropertyOptional({
+    description:
+      "À renvoyer à true après une 409 JEUNE_SANS_CONSEILLER_A_RATTACHER : rattache le compte existant au lieu d'en créer un"
+  })
+  @IsBoolean()
+  @IsOptional()
+  confirmerRattachement?: boolean
 }
 
 export class EnvoyerNotificationsPayload {

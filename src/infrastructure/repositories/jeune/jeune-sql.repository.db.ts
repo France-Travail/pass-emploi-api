@@ -295,6 +295,7 @@ export class JeuneSqlRepository implements Jeune.Repository {
       const jeuneTransfereSQL: Omit<
         AsSql<JeuneDto>,
         | 'idAuthentification'
+        | 'idAuthentificationPrecedent'
         | 'datePremiereConnexion'
         | 'datePremiereUtilisationInvite'
         | 'dateDerniereConnexion'
