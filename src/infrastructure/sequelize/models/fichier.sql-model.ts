@@ -60,6 +60,9 @@ export class FichierDto extends Model {
 
   @Column({ field: 'id_analyse', type: DataType.STRING })
   idAnalyse: string | null
+
+  @Column({ field: 'analyse_saine', type: DataType.BOOLEAN })
+  analyseSaine: boolean
 }
 
 @Table({

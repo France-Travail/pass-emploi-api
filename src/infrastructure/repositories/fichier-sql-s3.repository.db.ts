@@ -26,6 +26,7 @@ export class FichierSqlS3Repository implements Fichier.Repository {
       ...fichier,
       idMessage: fichier.idMessage ?? null,
       idAnalyse: null,
+      analyseSaine: false,
       dateSuppression: null
     })
   }
@@ -90,6 +91,13 @@ export class FichierSqlS3Repository implements Fichier.Repository {
 
     return result
   }
+
+  async marquerAnalyseSaine(idFichier: string): Promise<void> {
+    await FichierSqlModel.update(
+      { analyseSaine: true },
+      { where: { id: idFichier } }
+    )
+  }
 }
 
 function sqlToFichierMetadata(fichierSql: FichierSqlModel): FichierMetadata {
@@ -106,6 +114,7 @@ function sqlToFichierMetadata(fichierSql: FichierSqlModel): FichierMetadata {
     metadata.dateSuppression = fichierSql.dateSuppression
   if (fichierSql.idMessage) metadata.idMessage = fichierSql.idMessage
   if (fichierSql.idAnalyse) metadata.idAnalyse = fichierSql.idAnalyse
+  if (fichierSql.analyseSaine) metadata.analyseSaine = true
 
   return metadata
 }

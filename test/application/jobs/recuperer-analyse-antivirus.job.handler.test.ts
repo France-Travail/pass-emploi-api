@@ -85,6 +85,9 @@ describe('RecupererAnalyseAntivirusJobHandler', () => {
 
     // Then
     expect(
+      fichierRepository.marquerAnalyseSaine
+    ).to.have.been.calledOnceWithExactly('id-fichier')
+    expect(
       chatRepository.envoyerStatutAnalysePJ
     ).to.have.been.calledOnceWithExactly(
       'id-jeune',
@@ -115,6 +118,7 @@ describe('RecupererAnalyseAntivirusJobHandler', () => {
     expect(fichierRepository.softDelete).to.have.been.calledOnceWithExactly(
       'id-fichier'
     )
+    expect(fichierRepository.marquerAnalyseSaine).not.to.have.been.called()
     expect(result.succes).to.be.true()
     expect(result.resultat).to.deep.equal({ resultat: 'Fichier malveillant' })
   })

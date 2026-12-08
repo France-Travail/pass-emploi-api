@@ -75,8 +75,9 @@ export class RecupererAnalyseAntivirusJobHandler extends JobHandler<Planificateu
 
   private async enregistrerFichierSain(
     debut: DateTime,
-    { idCreateur, idMessage }: FichierMetadata
+    { id, idCreateur, idMessage }: FichierMetadata
   ): Promise<SuiviJob> {
+    await this.fichierRepository.marquerAnalyseSaine(id)
     await this.chatRepository.envoyerStatutAnalysePJ(
       idCreateur,
       idMessage!,

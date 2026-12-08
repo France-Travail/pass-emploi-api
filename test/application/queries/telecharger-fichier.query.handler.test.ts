@@ -12,7 +12,7 @@ import {
   TelechargerFichierQueryHandler
 } from '../../../src/application/queries/telecharger-fichier.query.handler'
 import { failure, success } from '../../../src/building-blocks/types/result'
-import { Fichier } from '../../../src/domain/fichier'
+import { Fichier, FichierMetadata } from '../../../src/domain/fichier'
 import { unFichierMetadata } from '../../fixtures/fichier.fixture'
 import { expect, StubbedClass } from '../../utils'
 import { Evenement, EvenementService } from '../../../src/domain/evenement'
@@ -78,7 +78,10 @@ describe('TelechargerFichierQueryHandler', () => {
         .resolves(url)
 
       // When
-      const result = await telechargerFichierQueryHandler.handle(query)
+      const result = await telechargerFichierQueryHandler.handle(
+        query,
+        unUtilisateurConseiller()
+      )
 
       // Then
       expect(result).to.deep.equal(success({ metadata: fichierMetadata, url }))
@@ -93,7 +96,10 @@ describe('TelechargerFichierQueryHandler', () => {
         .resolves(fichierMetadata)
 
       // When
-      const result = await telechargerFichierQueryHandler.handle(query)
+      const result = await telechargerFichierQueryHandler.handle(
+        query,
+        unUtilisateurConseiller()
+      )
 
       // Then
       expect(result).to.deep.equal(
@@ -103,6 +109,82 @@ describe('TelechargerFichierQueryHandler', () => {
           )
         )
       )
+    })
+
+    describe('quand le fichier a été envoyé par un jeune', () => {
+      const fichierDuJeune = (analyseSaine?: boolean): FichierMetadata =>
+        unFichierMetadata({
+          typeCreateur: Authentification.Type.JEUNE,
+          idCreateur: 'ABCDE',
+          analyseSaine
+        })
+
+      it("retourne une failure au conseiller tant que l'antivirus ne l'a pas déclaré sain", async () => {
+        // Given
+        fichierRepository.getFichierMetadata
+          .withArgs(query.idFichier)
+          .resolves(fichierDuJeune())
+
+        // When
+        const result = await telechargerFichierQueryHandler.handle(
+          query,
+          unUtilisateurConseiller()
+        )
+
+        // Then
+        expect(result).to.deep.equal(
+          failure(
+            new RessourceIndisponibleError(
+              "Le fichier test n'a pas encore été déclaré sain par l'antivirus"
+            )
+          )
+        )
+        expect(objectStorageClient.getUrlPresignee).not.to.have.been.called()
+      })
+
+      it("retourne l'url au conseiller une fois le fichier déclaré sain", async () => {
+        // Given
+        const fichierMetadata = fichierDuJeune(true)
+        fichierRepository.getFichierMetadata
+          .withArgs(query.idFichier)
+          .resolves(fichierMetadata)
+        objectStorageClient.getUrlPresignee
+          .withArgs(fichierMetadata)
+          .resolves('url')
+
+        // When
+        const result = await telechargerFichierQueryHandler.handle(
+          query,
+          unUtilisateurConseiller()
+        )
+
+        // Then
+        expect(result).to.deep.equal(
+          success({ metadata: fichierMetadata, url: 'url' })
+        )
+      })
+
+      it("retourne l'url au jeune qui l'a envoyé, même avant l'analyse", async () => {
+        // Given
+        const fichierMetadata = fichierDuJeune()
+        fichierRepository.getFichierMetadata
+          .withArgs(query.idFichier)
+          .resolves(fichierMetadata)
+        objectStorageClient.getUrlPresignee
+          .withArgs(fichierMetadata)
+          .resolves('url')
+
+        // When
+        const result = await telechargerFichierQueryHandler.handle(
+          query,
+          unUtilisateurJeune()
+        )
+
+        // Then
+        expect(result).to.deep.equal(
+          success({ metadata: fichierMetadata, url: 'url' })
+        )
+      })
     })
   })
 
