@@ -49,6 +49,9 @@ export function fromJeuneSqlToUtilisateur(
   return {
     id: jeuneSqlModel.id,
     idAuthentification: jeuneSqlModel.idAuthentification,
+    ...(jeuneSqlModel.idAuthentificationPrecedent && {
+      idAuthentificationPrecedent: jeuneSqlModel.idAuthentificationPrecedent
+    }),
     prenom: jeuneSqlModel.prenom,
     nom: jeuneSqlModel.nom,
     email: jeuneSqlModel.email ? jeuneSqlModel.email : undefined,

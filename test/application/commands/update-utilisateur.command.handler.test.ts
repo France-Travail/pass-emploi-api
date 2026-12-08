@@ -1020,6 +1020,41 @@ describe('UpdateUtilisateurCommandHandler', () => {
           }
         })
 
+        it("refuse sans créer de compte quand l'identifiant est l'ancien d'un jeune rattaché à une Mission Locale", async () => {
+          // Given
+          const command: UpdateUtilisateurCommand = {
+            idUtilisateurAuth: 'sub-france-travail',
+            email: 'jean.dupont@test.com',
+            type: Authentification.Type.JEUNE,
+            profil: unProfilFT(Profil.Dispositif.DEMANDEUR_D_EMPLOI)
+          }
+          authentificationRepository.getJeuneMiloByIdAuthentificationPrecedent
+            .withArgs(command.idUtilisateurAuth)
+            .resolves(
+              unUtilisateurJeune({
+                idAuthentification: 'sub-milo',
+                idAuthentificationPrecedent: command.idUtilisateurAuth,
+                profil: unProfilMilo()
+              })
+            )
+
+          // When
+          const result = await updateUtilisateurCommandHandler.execute(command)
+
+          // Then
+          expect(result).to.deep.equal(
+            failure(
+              new NonTraitableError(
+                'Utilisateur',
+                command.idUtilisateurAuth,
+                NonTraitableReason.UTILISATEUR_RATTACHE_MILO
+              )
+            )
+          )
+          expect(jeuneRepository.save).not.to.have.been.called()
+          expect(authentificationRepository.update).not.to.have.been.called()
+        })
+
         it('met à jour le jeune quand il est déjà connu', async () => {
           // Given
           const command: UpdateUtilisateurCommand = {
@@ -1564,6 +1599,85 @@ describe('UpdateUtilisateurCommandHandler', () => {
                   )
                 )
               )
+            })
+            it('retourne une failure dédiée quand le jeune trouvé par email a été rattaché à une Mission Locale', async () => {
+              // Given
+              const jeuneRattache = unUtilisateurJeune({
+                idAuthentification: 'sub-milo',
+                idAuthentificationPrecedent: 'un-autre-sub-france-travail',
+                profil: unProfilMilo()
+              })
+              const command: UpdateUtilisateurCommand = {
+                idUtilisateurAuth: 'sub-france-travail',
+                email: 'email jeune',
+                type: Authentification.Type.JEUNE,
+                profil: unProfilFT()
+              }
+              authentificationRepository.getJeuneByIdAuthentification
+                .withArgs(command.idUtilisateurAuth)
+                .resolves(undefined)
+              authentificationRepository.getJeuneByEmail
+                .withArgs(command.email)
+                .resolves(jeuneRattache)
+
+              // When
+              const result =
+                await updateUtilisateurCommandHandler.execute(command)
+
+              // Then
+              expect(result).to.deep.equal(
+                failure(
+                  new NonTraitableError(
+                    'Utilisateur',
+                    command.idUtilisateurAuth,
+                    NonTraitableReason.UTILISATEUR_RATTACHE_MILO
+                  )
+                )
+              )
+            })
+          })
+          describe('jeune rattaché à une Mission Locale, reconnu par son ancien identifiant France Travail', () => {
+            it("retourne une failure dédiée sans chercher par email ni créer de compte, même si l'email a changé", async () => {
+              // Given
+              const jeuneRattache = unUtilisateurJeune({
+                idAuthentification: 'sub-milo',
+                idAuthentificationPrecedent: 'sub-france-travail',
+                profil: unProfilMilo()
+              })
+              const command: UpdateUtilisateurCommand = {
+                idUtilisateurAuth: 'sub-france-travail',
+                email: 'nouvel-email@plop.io',
+                type: Authentification.Type.JEUNE,
+                profil: unProfilFT()
+              }
+              authentificationRepository.getJeuneByIdAuthentification
+                .withArgs(command.idUtilisateurAuth)
+                .resolves(undefined)
+              authentificationRepository.getJeuneMiloByIdAuthentificationPrecedent
+                .withArgs(command.idUtilisateurAuth)
+                .resolves(jeuneRattache)
+
+              // When
+              const result =
+                await updateUtilisateurCommandHandler.execute(command)
+
+              // Then
+              expect(result).to.deep.equal(
+                failure(
+                  new NonTraitableError(
+                    'Utilisateur',
+                    command.idUtilisateurAuth,
+                    NonTraitableReason.UTILISATEUR_RATTACHE_MILO
+                  )
+                )
+              )
+              expect(
+                authentificationRepository.getJeuneByEmail
+              ).not.to.have.been.called()
+              expect(
+                authentificationRepository.update
+              ).not.to.have.been.called()
+              expect(jeuneRepository.save).not.to.have.been.called()
             })
           })
           describe("jeune non connu par son id d'authentification ou email", () => {

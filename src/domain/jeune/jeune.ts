@@ -366,6 +366,55 @@ export namespace Jeune {
     }
   }
 
+  export function correspondALIdentite(
+    jeune: Jeune,
+    identite: { nom: string; prenom: string }
+  ): boolean {
+    return (
+      normaliserPourComparaison(jeune.lastName) ===
+        normaliserPourComparaison(identite.nom) &&
+      normaliserPourComparaison(jeune.firstName) ===
+        normaliserPourComparaison(identite.prenom)
+    )
+  }
+
+  export function rattacherAUneMissionLocale(
+    jeune: Jeune,
+    conseiller: ConseillerAccompagnant,
+    rattachement: {
+      idPartenaire: string
+      dispositif: Profil.DispositifMilo
+      peutVoirLeCompteurDesHeures: boolean
+    }
+  ): Jeune {
+    const structure = Profil.Structure.MILO
+    return {
+      ...jeune,
+      conseiller: {
+        id: conseiller.id,
+        lastName: conseiller.lastName,
+        firstName: conseiller.firstName,
+        email: conseiller.email
+      },
+      conseillerInitial: undefined,
+      structure,
+      dispositif: rattachement.dispositif,
+      idPartenaire: rattachement.idPartenaire,
+      peutVoirLeComptageDesHeures: autoriseAVoirLeComptage(
+        structure,
+        rattachement.dispositif
+      )
+        ? rattachement.peutVoirLeCompteurDesHeures
+        : false,
+      preferences: {
+        ...jeune.preferences,
+        messages: true,
+        creationActionConseiller: true,
+        actualitesMilo: true
+      }
+    }
+  }
+
   // Le jeune hérite du dispositif de son conseiller FT (null pour le Conseil départemental).
   export function dispositifDuJeuneAccompagnePar(
     conseiller: ConseillerAccompagnant
@@ -379,6 +428,14 @@ export namespace Jeune {
     }
     return conseiller.dispositif
   }
+}
+
+function normaliserPourComparaison(valeur: string): string {
+  return valeur
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z]/gi, '')
+    .toLowerCase()
 }
 
 function mapConseillerInitial(

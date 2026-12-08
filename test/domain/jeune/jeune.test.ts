@@ -49,6 +49,31 @@ describe('Jeune', () => {
     })
   })
 
+  describe('correspondALIdentite', () => {
+    it('renvoie true quand le nom et le prénom correspondent aux accents, à la casse et aux séparateurs près', () => {
+      // Given
+      const jeune = unJeune({ firstName: 'Jean-Éric', lastName: "D'Artagnan" })
+
+      // When - Then
+      expect(
+        Jeune.correspondALIdentite(jeune, {
+          prenom: 'jean eric',
+          nom: 'dartagnan'
+        })
+      ).to.be.true()
+    })
+
+    it('renvoie false quand seul le prénom correspond', () => {
+      // Given
+      const jeune = unJeune({ firstName: 'Lucas', lastName: 'Bernard' })
+
+      // When - Then
+      expect(
+        Jeune.correspondALIdentite(jeune, { prenom: 'Lucas', nom: 'Martin' })
+      ).to.be.false()
+    })
+  })
+
   describe('reprendreEnAccompagnement', () => {
     it('rattache le jeune au conseiller avec sa structure et son dispositif, et active ses préférences', () => {
       // Given

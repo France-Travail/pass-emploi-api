@@ -1,5 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common'
-import { NonTrouveError } from '../../building-blocks/types/domain-error'
+import {
+  NonTraitableError,
+  NonTraitableReason,
+  NonTrouveError
+} from '../../building-blocks/types/domain-error'
 import { Query } from '../../building-blocks/types/query'
 import { QueryHandler } from '../../building-blocks/types/query-handler'
 import {
@@ -51,6 +55,21 @@ export class GetUtilisateurQueryHandler extends QueryHandler<
             query.idAuthentification,
             { structure: query.profil.structure }
           )
+        if (!utilisateur) {
+          const jeuneRattacheMilo =
+            await this.authentificationRepository.getJeuneMiloByIdAuthentificationPrecedent(
+              query.idAuthentification
+            )
+          if (jeuneRattacheMilo) {
+            return failure(
+              new NonTraitableError(
+                'Utilisateur',
+                query.idAuthentification,
+                NonTraitableReason.UTILISATEUR_RATTACHE_MILO
+              )
+            )
+          }
+        }
         break
       }
       case Authentification.Type.CONSEILLER: {

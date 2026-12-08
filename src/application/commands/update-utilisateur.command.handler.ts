@@ -419,9 +419,12 @@ export class UpdateUtilisateurCommandHandler extends CommandHandler<
     commandSanitized: UpdateUtilisateurCommand
   ): Promise<Result<UtilisateurQueryModel>> {
     const utilisateurTrouve =
-      await this.authentificationRepository.getJeuneByIdAuthentification(
+      (await this.authentificationRepository.getJeuneByIdAuthentification(
         commandSanitized.idUtilisateurAuth
-      )
+      )) ??
+      (await this.authentificationRepository.getJeuneMiloByIdAuthentificationPrecedent(
+        commandSanitized.idUtilisateurAuth
+      ))
 
     if (!utilisateurTrouve) {
       return this.authentifierJeuneParEmail(commandSanitized)
@@ -446,6 +449,20 @@ export class UpdateUtilisateurCommandHandler extends CommandHandler<
     commandSanitized: UpdateUtilisateurCommand,
     profil: Profil
   ): Promise<Result<UtilisateurQueryModel>> {
+    const jeuneRattacheMilo =
+      await this.authentificationRepository.getJeuneMiloByIdAuthentificationPrecedent(
+        commandSanitized.idUtilisateurAuth
+      )
+    if (jeuneRattacheMilo) {
+      return failure(
+        new NonTraitableError(
+          'Utilisateur',
+          commandSanitized.idUtilisateurAuth,
+          NonTraitableReason.UTILISATEUR_RATTACHE_MILO
+        )
+      )
+    }
+
     const utilisateurTrouve =
       await this.authentificationRepository.getJeuneByIdAuthentification(
         commandSanitized.idUtilisateurAuth
@@ -600,7 +617,9 @@ function autoriseUtilisateurFTConnectOnly(
         new NonTraitableError(
           'Utilisateur',
           idUtilisateur,
-          NonTraitableReason.UTILISATEUR_DEJA_MILO
+          utilisateurTrouve.idAuthentificationPrecedent
+            ? NonTraitableReason.UTILISATEUR_RATTACHE_MILO
+            : NonTraitableReason.UTILISATEUR_DEJA_MILO
         )
       )
     case Profil.Structure.FRANCE_TRAVAIL:
