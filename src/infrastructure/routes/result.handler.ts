@@ -23,10 +23,12 @@ import {
   DroitsInsuffisants,
   EmailExisteDejaError,
   EmailExisteDejaMiloError,
+  EmailDejaUtiliseError,
   EmargementIncorrect,
   ErreurHttp,
   FavoriExisteDejaError,
   JeuneMiloSansIdDossier,
+  JeuneSansConseillerARattacherError,
   JeuneMiloSansStructure,
   JeuneNonLieALAgenceError,
   JeuneNonLieAuConseillerError,
@@ -90,9 +92,12 @@ function handleFailure(result: Failure): never {
       throw new ForbiddenException(result.error.message)
     case EmailExisteDejaError.CODE:
     case EmailExisteDejaMiloError.CODE:
+    case EmailDejaUtiliseError.CODE:
     case DossierExisteDejaError.CODE:
     case FavoriExisteDejaError.CODE:
       throw new ConflictException(result.error.message)
+    case JeuneSansConseillerARattacherError.CODE:
+      throw new ConflictException(result.error)
     case ArchivageJeuneErreur.CODE:
       throw new RuntimeException(result.error.message)
     default:
