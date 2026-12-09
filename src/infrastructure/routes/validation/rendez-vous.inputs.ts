@@ -41,7 +41,6 @@ export class CreateRendezVousPayload {
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
-  @IsNotEmpty()
   @MaxLength(1024)
   modality?: string
 
@@ -77,14 +76,12 @@ export class CreateRendezVousPayload {
   @ApiPropertyOptional()
   @IsString()
   @IsOptional()
-  @IsNotEmpty()
   @MaxLength(250)
   adresse?: string
 
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
-  @IsNotEmpty()
   @MaxLength(250)
   organisme?: string
 
