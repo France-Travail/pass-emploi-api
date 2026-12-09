@@ -163,7 +163,7 @@ describe('schéma supervision', () => {
   it('les fonctions se créent sans pg_stat_statements', async () => {
     // When
     const fonctions = await sequelize.query<{ proname: string }>(
-      "select proname from pg_proc where pronamespace = 'supervision'::regnamespace order by proname",
+      "select proname from pg_proc where pronamespace = 'supervision'::regnamespace and prokind = 'f' order by proname",
       { type: QueryTypes.SELECT }
     )
 
@@ -279,7 +279,7 @@ describe('schéma supervision', () => {
       provolatile: string
     }>(
       `select proname, prosecdef, proconfig, provolatile from pg_proc
-       where pronamespace = 'supervision'::regnamespace order by proname`,
+       where pronamespace = 'supervision'::regnamespace and prokind = 'f' order by proname`,
       { type: QueryTypes.SELECT }
     )
 
@@ -295,5 +295,215 @@ describe('schéma supervision', () => {
         ])
       }
     }
+  })
+})
+
+describe('droits du lecteur de supervision', () => {
+  const LECTEUR = 'supervision_elastic'
+  let sequelize: Sequelize
+  let publicPouvaitCreerDansPublic: boolean
+
+  async function lire<T extends object>(
+    requete: string,
+    bind: unknown[] = []
+  ): Promise<T[]> {
+    return sequelize.query<T>(requete, { bind, type: QueryTypes.SELECT })
+  }
+
+  async function restreindreLecteur(): Promise<void> {
+    await sequelize.query('CALL supervision.restreindre_lecteur()')
+  }
+
+  async function droitsExplicitesDuLecteur(): Promise<string[]> {
+    const droits = await lire<{ droit: string }>(
+      `select c.oid::regclass::text || ' ' || a.privilege_type as droit
+       from pg_class c, aclexplode(c.relacl) a
+       where c.relnamespace in ('public'::regnamespace, 'sequelize'::regnamespace)
+         and a.grantee = (select oid from pg_roles where rolname = $1)
+       union all
+       select 'défaut ' || d.defaclobjtype || ' ' || a.privilege_type
+       from pg_default_acl d, aclexplode(d.defaclacl) a
+       where a.grantee = (select oid from pg_roles where rolname = $1)`,
+      [LECTEUR]
+    )
+    return droits.map(({ droit }) => droit)
+  }
+
+  async function createursDansPublic(): Promise<string[]> {
+    const createurs = await lire<{ grantee: string }>(
+      `select case when a.grantee = 0 then 'PUBLIC' else a.grantee::regrole::text end as grantee
+       from pg_namespace n, aclexplode(n.nspacl) a
+       where n.nspname = 'public' and a.privilege_type = 'CREATE'
+         and (a.grantee = 0 or a.grantee = (select oid from pg_roles where rolname = $1))
+       order by 1`,
+      [LECTEUR]
+    )
+    return createurs.map(({ grantee }) => grantee)
+  }
+
+  before(async () => {
+    sequelize = getDatabase().sequelize
+    publicPouvaitCreerDansPublic = (await createursDansPublic()).includes(
+      'PUBLIC'
+    )
+  })
+
+  afterEach(async () => {
+    await sequelize.query(
+      'DROP TABLE IF EXISTS public.table_creee_apres_coup, sequelize.table_creee_apres_coup'
+    )
+    const [{ existe }] = await lire<{ existe: boolean }>(
+      'select exists (select 1 from pg_roles where rolname = $1) as existe',
+      [LECTEUR]
+    )
+    if (existe) {
+      await sequelize.query(`DROP OWNED BY ${LECTEUR}`)
+      await sequelize.query(`DROP ROLE ${LECTEUR}`)
+    }
+    if (publicPouvaitCreerDansPublic) {
+      await sequelize.query('GRANT CREATE ON SCHEMA public TO PUBLIC')
+    }
+  })
+
+  async function creerLecteurCommeScalingo(): Promise<void> {
+    await sequelize.query(`CREATE ROLE ${LECTEUR}`)
+    await sequelize.query(
+      `GRANT USAGE ON SCHEMA public, sequelize TO ${LECTEUR};
+       GRANT SELECT ON ALL TABLES IN SCHEMA public, sequelize TO ${LECTEUR};
+       GRANT SELECT ON ALL SEQUENCES IN SCHEMA public TO ${LECTEUR};
+       ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO ${LECTEUR};
+       ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON SEQUENCES TO ${LECTEUR};
+       ALTER DEFAULT PRIVILEGES IN SCHEMA sequelize GRANT SELECT ON TABLES TO ${LECTEUR};
+       ALTER DEFAULT PRIVILEGES GRANT SELECT ON TABLES TO ${LECTEUR};
+       ALTER DEFAULT PRIVILEGES GRANT USAGE ON SEQUENCES TO ${LECTEUR};`
+    )
+  }
+
+  it('ne fait rien sans lecteur', async () => {
+    // When
+    await restreindreLecteur()
+
+    // Then
+    expect(await createursDansPublic()).to.deep.equal(
+      publicPouvaitCreerDansPublic ? ['PUBLIC'] : []
+    )
+  })
+
+  it('retire la lecture des tables et donne les fonctions', async () => {
+    // Given
+    await creerLecteurCommeScalingo()
+    await sequelize.query(
+      `GRANT EXECUTE ON FUNCTION supervision.masquer_requete(text) TO ${LECTEUR}`
+    )
+    const [{ jeuneLisible }] = await lire<{ jeuneLisible: boolean }>(
+      `select has_table_privilege($1, 'public.jeune', 'SELECT') as "jeuneLisible"`,
+      [LECTEUR]
+    )
+    expect(jeuneLisible).to.equal(true)
+
+    // When
+    await restreindreLecteur()
+
+    // Then
+    expect(await droitsExplicitesDuLecteur()).to.deep.equal([])
+    const [droits] = await lire<Record<string, boolean>>(
+      `select
+         has_table_privilege($1, 'public.jeune', 'SELECT') as jeune,
+         has_table_privilege($1, 'sequelize.sequelize_meta', 'SELECT') as sequelize_meta,
+         has_function_privilege($1, 'supervision.masquer_requete(text)', 'EXECUTE') as masquer_requete,
+         has_function_privilege($1, 'supervision.restreindre_lecteur()', 'EXECUTE') as restreindre_lecteur,
+         has_schema_privilege($1, 'supervision', 'USAGE') as schema_supervision`,
+      [LECTEUR]
+    )
+    expect(droits).to.deep.equal({
+      jeune: false,
+      sequelize_meta: false,
+      masquer_requete: false,
+      restreindre_lecteur: false,
+      schema_supervision: true
+    })
+    for (const fonction of FONCTIONS_DE_SUPERVISION) {
+      const [{ executable }] = await lire<{ executable: boolean }>(
+        "select has_function_privilege($1, $2, 'EXECUTE') as executable",
+        [LECTEUR, `supervision.${fonction}()`]
+      )
+      expect(executable, fonction).to.equal(true)
+    }
+  })
+
+  it('table créée après coup illisible', async () => {
+    // Given
+    await creerLecteurCommeScalingo()
+
+    // When
+    await restreindreLecteur()
+    await sequelize.query(
+      `CREATE TABLE public.table_creee_apres_coup (id serial);
+       CREATE TABLE sequelize.table_creee_apres_coup (id int)`
+    )
+
+    // Then
+    const [droits] = await lire<Record<string, boolean>>(
+      `select
+         has_table_privilege($1, 'public.table_creee_apres_coup', 'SELECT') as table_public,
+         has_sequence_privilege($1, 'public.table_creee_apres_coup_id_seq', 'SELECT') as sequence_public,
+         has_table_privilege($1, 'sequelize.table_creee_apres_coup', 'SELECT') as table_sequelize`,
+      [LECTEUR]
+    )
+    expect(droits).to.deep.equal({
+      table_public: false,
+      sequence_public: false,
+      table_sequelize: false
+    })
+  })
+
+  it('retire CREATE sur public à PUBLIC et au lecteur', async () => {
+    // Given
+    await creerLecteurCommeScalingo()
+    await sequelize.query(`GRANT CREATE ON SCHEMA public TO PUBLIC, ${LECTEUR}`)
+
+    // When
+    await restreindreLecteur()
+
+    // Then
+    expect(await createursDansPublic()).to.deep.equal([])
+  })
+
+  it('rejouable', async () => {
+    // Given
+    await creerLecteurCommeScalingo()
+
+    // When
+    await restreindreLecteur()
+    await restreindreLecteur()
+
+    // Then
+    expect(await droitsExplicitesDuLecteur()).to.deep.equal([])
+    const [{ executable }] = await lire<{ executable: boolean }>(
+      "select has_function_privilege($1, 'supervision.table_stats()', 'EXECUTE') as executable",
+      [LECTEUR]
+    )
+    expect(executable).to.equal(true)
+  })
+
+  it("la procédure s'exécute avec les droits de l'appelant, pas de PUBLIC", async () => {
+    // When
+    const procedures = await lire<{
+      proname: string
+      prosecdef: boolean
+      executableParPublic: boolean
+    }>(
+      `select proname, prosecdef, has_function_privilege('public', oid, 'EXECUTE') as "executableParPublic"
+       from pg_proc where pronamespace = 'supervision'::regnamespace and prokind = 'p'`
+    )
+
+    // Then
+    expect(procedures).to.deep.equal([
+      {
+        proname: 'restreindre_lecteur',
+        prosecdef: false,
+        executableParPublic: false
+      }
+    ])
   })
 })
