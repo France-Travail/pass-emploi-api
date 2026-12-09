@@ -129,10 +129,29 @@ describe('schéma supervision', () => {
       [`do $f$ begin perform 1; end $f$`, `do $f$?$f$`],
       [`select "col_2" from t2 limit $12`, `select "col_2" from t2 limit $12`],
       [`select $f$ a $f$, 'secret', $f$ b $f$`, `select $f$?$f$, '?', $f$?$f$`],
+      [`where nom like'a\\' and code = 'secret'`, `where nom like'?'`],
+      [`select 'a$$', $$ b $$, 'secret'`, `select '?', $$?$$, '?'`],
       [
-        `where nom like'a\\' and code = 'secret'`,
-        `where nom like'?' and code = '?'`
-      ]
+        `select 1 -- l'id du jeune\nwhere email = 'secret@x.fr'`,
+        `select ? /*?*/\nwhere email = '?'`
+      ],
+      [`select 1 /* l'utilisateur */ , 'secret'`, `select ? /*?*/ , '?'`],
+      [
+        `select count(*) as "nombre d'actions" from action where statut = 'secret'`,
+        `select count(*) as "nombre d'actions" from action where statut = '?'`
+      ],
+      [`select ' E\\'', 'secret'`, `select '?'`],
+      [`select $a1$secret$a1$`, `select $a1$?$a1$`],
+      [`select $é$secret$é$`, `select $é$?$é$`],
+      [
+        `limit 1_000_000 offset 0x1F2E + 0o17 + 0b101`,
+        `limit ? offset ? + ? + ?`
+      ],
+      [`where nom = 'secr`, `where nom = '?'`],
+      [`select $f$ secr`, `select $f$?`],
+      [`select 1 /* secr`, `select ? /*?*/`],
+      [`select /* a /* b */ secret */ 1`, `select /*?*/`],
+      [`select "nom`, `select "nom`]
     ]
 
     for (const [entree, attendu] of cas) {

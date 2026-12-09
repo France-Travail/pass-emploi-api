@@ -7,23 +7,91 @@ const COMMANDES_UTILITAIRES = String.raw`'^\s*(copy|set|show|do|call|vacuum|anal
 // plpgsql : le corps n'est résolu qu'à l'appel, la migration passe là où pg_stat_statements est absente.
 // SECURITY DEFINER : current_user y désigne le propriétaire (l'utilisateur de l'app), pas l'appelant.
 // #variable_conflict use_column : les colonnes de sortie portent les noms des colonnes lues.
+// masquer_requete lit le texte de gauche à droite en jetons, comme le lexer de PostgreSQL : un délimiteur
+// à l'intérieur d'un autre jeton (apostrophe d'un commentaire ou d'un identifiant) n'ouvre rien. À chaque
+// position, regexp_matches retient l'alternative la plus longue. Ce qui reste tel quel (mots, identifiants,
+// ponctuation) forme un seul jeton : le coût suit le nombre de jetons, qui sans ce regroupement décuple
+// (~60 ms par texte de 10 000 caractères au lieu de ~5). Le corps d'un $balise$ ne se découpe pas
+// en jetons : on cherche la balise fermante, puis on relit la suite. Un jeton non fermé (texte tronqué par
+// pg_stat_statements) masque tout jusqu'à la fin. Un commentaire imbriqué masque aussi tout jusqu'à la fin,
+// comme un antislash dans une chaîne ordinaire : selon standard_conforming_strings de la session qui l'a
+// envoyée, il échappe ou non l'apostrophe suivante, et l'une des deux lectures ferait fuir la suite.
 const SUPERVISION = String.raw`
 CREATE SCHEMA IF NOT EXISTS supervision;
 
 CREATE OR REPLACE FUNCTION supervision.masquer_requete(texte text)
 RETURNS text
-LANGUAGE sql
+LANGUAGE plpgsql
 IMMUTABLE
+STRICT
 AS $corps$
-  select regexp_replace(
-    regexp_replace(
-      regexp_replace(
-        regexp_replace(
-          texte,
-          $re$(?:\$([A-Za-z_]*)\$.*?\$\1\$){1,1}?$re$, '$\1$?$\1$', 'g'),
-        $re$(?<![\w$])[Ee]'(\\.|''|[^'\\])*'$re$, $re$E'?'$re$, 'g'),
-      $re$'(''|[^'])*'$re$, $re$'?'$re$, 'g'),
-    $re$(?<![\w$])\d+(\.\d+)?([eE][+-]?\d+)?$re$, '?', 'g')
+DECLARE
+  motif constant text := $re$(?x)
+      (?:
+          [A-Za-z_\u0080-\U0010ffff][A-Za-z0-9_$\u0080-\U0010ffff]*(?![A-Za-z0-9_$\u0080-\U0010ffff'])
+        | "(?:[^"]|"")*"
+        | \$\d+
+        | \$(?![A-Za-z0-9_$\u0080-\U0010ffff])
+        | -(?!-)
+        | /(?!\*)
+        | \.(?!\d)
+        | [^-/"'$.0-9A-Za-z_\u0080-\U0010ffff]
+      )+
+    | [A-Za-z_\u0080-\U0010ffff][A-Za-z0-9_$\u0080-\U0010ffff]*(?=')
+    | "(?:[^"]|"")*$
+    | --[^\n]*
+    | /\*(?:[^*/]|\*+[^*/]|/+[^*/])*(?:\*+/|[*/]*$|/+\*.*$)
+    | [Ee]'(?:\\.|''|[^'\\])*(?:'|\\?$)
+    | '(?:''|[^'\\])*(?:'|$|\\.*$)
+    | \$(?:[A-Za-z_\u0080-\U0010ffff][A-Za-z0-9_\u0080-\U0010ffff]*)?\$
+    | 0[xX][0-9A-Fa-f_]+
+    | 0[oO][0-7_]+
+    | 0[bB][01_]+
+    | (?:\d[\d_]*(?:\.[\d_]*)?|\.\d[\d_]*)(?:[eE][+-]?\d[\d_]*)?
+    | .
+  $re$;
+  resultat text := '';
+  reste text := texte;
+  masque text;
+  balise text;
+  position_balise int;
+  fin_corps int;
+BEGIN
+  LOOP
+    WITH jetons AS (
+      SELECT j[1] AS jeton, rang,
+        sum(length(j[1])) OVER (ORDER BY rang) - length(j[1]) AS debut
+      FROM regexp_matches(reste, motif, 'g') WITH ORDINALITY AS t(j, rang)
+    ),
+    premiere_balise AS (
+      SELECT min(rang) AS rang FROM jetons WHERE jeton ~ '^\$(?:[A-Za-z_\u0080-\U0010ffff][A-Za-z0-9_\u0080-\U0010ffff]*)?\$$'
+    )
+    SELECT
+      coalesce(string_agg(
+        CASE
+          WHEN j.jeton ~ '^(--|/\*)' THEN '/*?*/'
+          WHEN j.jeton ~ '^[Ee]''' THEN 'E''?'''
+          WHEN j.jeton ~ '^''' THEN '''?'''
+          WHEN j.jeton ~ '^\.?\d' THEN '?'
+          ELSE j.jeton
+        END, '' ORDER BY j.rang) FILTER (WHERE b.rang IS NULL OR j.rang < b.rang), ''),
+      max(j.jeton) FILTER (WHERE j.rang = b.rang),
+      max(j.debut) FILTER (WHERE j.rang = b.rang)
+    INTO masque, balise, position_balise
+    FROM jetons j CROSS JOIN premiere_balise b;
+
+    resultat := resultat || masque;
+    EXIT WHEN balise IS NULL;
+    reste := substr(reste, position_balise + length(balise) + 1);
+    fin_corps := strpos(reste, balise);
+    IF fin_corps = 0 THEN
+      RETURN resultat || balise || '?';
+    END IF;
+    resultat := resultat || balise || '?' || balise;
+    reste := substr(reste, fin_corps + length(balise));
+  END LOOP;
+  RETURN resultat;
+END
 $corps$;
 
 CREATE OR REPLACE FUNCTION supervision.statements()
