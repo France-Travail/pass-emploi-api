@@ -2,6 +2,7 @@ import { StubbedType, stubInterface } from '@salesforce/ts-sinon'
 import { SinonSandbox } from 'sinon'
 import { RecupererAnalyseAntivirusJobHandler } from 'src/application/jobs/recuperer-analyse-antivirus.job.handler'
 import {
+  AnalyseAntivirusEchouee,
   AnalyseAntivirusPasTerminee,
   FichierMalveillant
 } from 'src/building-blocks/types/domain-error'
@@ -144,6 +145,56 @@ describe('RecupererAnalyseAntivirusJobHandler', () => {
     expect(result.succes).to.be.true()
     expect(result.resultat).to.deep.equal({
       resultat: 'Récupération résultat analyse replanifiée'
+    })
+  })
+
+  describe("quand l'API jecliqueoupas est en erreur", () => {
+    beforeEach(() => {
+      antivirusClient.recupererResultatAnalyse.resolves(
+        failure(new AnalyseAntivirusEchouee('certificate has expired'))
+      )
+    })
+
+    it("replanifie la récupération 15 minutes plus tard en comptant l'essai", async () => {
+      // When
+      const result = await jobHandler.handle({
+        ...job,
+        contenu: { idFichier: 'id-fichier', nbEssaisApresErreur: 3 }
+      })
+
+      // Then
+      expect(
+        planificateurRepository.ajouterJob
+      ).to.have.been.calledOnceWithExactly({
+        dateExecution: dateService.now().plus({ minutes: 15 }).toJSDate(),
+        type: Planificateur.JobType.RECUPERER_ANALYSE_ANTIVIRUS,
+        contenu: { idFichier: 'id-fichier', nbEssaisApresErreur: 4 }
+      })
+      expect(fichierRepository.softDelete).not.to.have.been.called()
+      expect(chatRepository.envoyerStatutAnalysePJ).not.to.have.been.called()
+      expect(result.succes).to.be.true()
+    })
+
+    it("abandonne après 24 heures d'essais : supprime le fichier et signale l'erreur", async () => {
+      // When
+      const result = await jobHandler.handle({
+        ...job,
+        contenu: { idFichier: 'id-fichier', nbEssaisApresErreur: 95 }
+      })
+
+      // Then
+      expect(planificateurRepository.ajouterJob).not.to.have.been.called()
+      expect(fichierRepository.softDelete).to.have.been.calledOnceWithExactly(
+        'id-fichier'
+      )
+      expect(
+        chatRepository.envoyerStatutAnalysePJ
+      ).to.have.been.calledOnceWithExactly(
+        'id-jeune',
+        'id-message',
+        'ERREUR_ANALYSE'
+      )
+      expect(result.succes).to.be.false()
     })
   })
 })

@@ -22,6 +22,10 @@ import { SuiviJob, SuiviJobServiceToken } from '../../domain/suivi-job'
 import { AntivirusClient } from '../../infrastructure/clients/antivirus-client'
 import { DateService } from '../../utils/date-service'
 
+const INTERVALLE_ESSAI_APRES_ERREUR_MINUTES = 15
+const NB_ESSAIS_MAX_APRES_ERREUR =
+  (24 * 60) / INTERVALLE_ESSAI_APRES_ERREUR_MINUTES
+
 @Injectable()
 @ProcessJobType(Planificateur.JobType.RECUPERER_ANALYSE_ANTIVIRUS)
 export class RecupererAnalyseAntivirusJobHandler extends JobHandler<Planificateur.JobRecupererAnalyseAntivirus> {
@@ -67,7 +71,7 @@ export class RecupererAnalyseAntivirusJobHandler extends JobHandler<Planificateu
       if (resultat.error instanceof AnalyseAntivirusPasTerminee)
         return this.replanifierAnalyse(debut, job)
 
-      return this.buildSuiviSucces(debut, 'Erreur API jecliqueoupas')
+      return this.reessayerApresErreur(debut, job, fichierMetadata)
     }
 
     return this.enregistrerFichierSain(debut, fichierMetadata)
@@ -114,6 +118,40 @@ export class RecupererAnalyseAntivirusJobHandler extends JobHandler<Planificateu
     return this.buildSuiviSucces(
       debut,
       'Récupération résultat analyse replanifiée'
+    )
+  }
+
+  private async reessayerApresErreur(
+    debut: DateTime,
+    job: Planificateur.Job<Planificateur.JobRecupererAnalyseAntivirus>,
+    { id, idCreateur, idMessage }: FichierMetadata
+  ): Promise<SuiviJob> {
+    const nbEssaisApresErreur = (job.contenu!.nbEssaisApresErreur ?? 0) + 1
+
+    if (nbEssaisApresErreur >= NB_ESSAIS_MAX_APRES_ERREUR) {
+      await this.fichierRepository.softDelete(id)
+      await this.chatRepository.envoyerStatutAnalysePJ(
+        idCreateur,
+        idMessage!,
+        Chat.StatutPJ.ERREUR_ANALYSE
+      )
+      return this.buildSuiviErreur(
+        debut,
+        'Erreur API jecliqueoupas : analyse abandonnée'
+      )
+    }
+
+    const dateExecution = this.dateService
+      .now()
+      .plus({ minutes: INTERVALLE_ESSAI_APRES_ERREUR_MINUTES })
+    await this.planificateurRepository.ajouterJob({
+      ...job,
+      dateExecution: dateExecution.toJSDate(),
+      contenu: { ...job.contenu!, nbEssaisApresErreur }
+    })
+    return this.buildSuiviSucces(
+      debut,
+      'Erreur API jecliqueoupas : récupération replanifiée'
     )
   }
 
