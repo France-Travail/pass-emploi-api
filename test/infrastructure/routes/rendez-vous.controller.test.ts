@@ -564,6 +564,25 @@ describe('RendezvousController', () => {
             unUtilisateurDecode()
           )
         })
+        for (const champ of ['modality', 'adresse', 'organisme'] as const) {
+          it(`accepte une chaîne vide pour ${champ}`, async () => {
+            // Given
+            const payload: CreateRendezVousPayload = {
+              jeunesIds: ['1'],
+              date: uneDatetime().toJSDate().toISOString(),
+              duration: 30,
+              invitation: true,
+              [champ]: ''
+            }
+
+            // When - Then
+            await request(app.getHttpServer())
+              .post('/conseillers/41/rendezvous')
+              .set('authorization', unHeaderAuthorization())
+              .send(payload)
+              .expect(HttpStatus.CREATED)
+          })
+        }
         it("crée le rendezvous sans jeunesIds quand c'est une animation collective", async () => {
           // Given
           const idConseiller = '41'
