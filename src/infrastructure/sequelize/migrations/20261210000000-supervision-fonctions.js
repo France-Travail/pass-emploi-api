@@ -2,8 +2,9 @@
 
 const COMMANDES_UTILITAIRES = String.raw`'^\s*(copy|set|show|do|call|vacuum|analyze|create|alter|drop|truncate|grant|revoke|begin|start|commit|rollback|savepoint|release|reset|lock|refresh|cluster|reindex|discard|deallocate|prepare|execute|listen|notify|unlisten|checkpoint|explain|comment|security|declare|fetch|close|move|load)\M'`
 
-// Les review apps et la restauration locale ne copient que public et sequelize, puis rejouent les migrations :
-// celle-ci peut être marquée jouée sans que le schéma existe, d'où IF NOT EXISTS et OR REPLACE partout.
+// Les review apps et la restauration locale ne copient que public et sequelize : le schéma supervision y manque
+// alors que cette migration est marquée jouée. IF NOT EXISTS et OR REPLACE partout permettent de rejouer ce SQL
+// à la main ou depuis une migration future, que le schéma existe ou non.
 // plpgsql : le corps n'est résolu qu'à l'appel, la migration passe là où pg_stat_statements est absente.
 // SECURITY DEFINER : current_user y désigne le propriétaire (l'utilisateur de l'app), pas l'appelant.
 // #variable_conflict use_column : les colonnes de sortie portent les noms des colonnes lues.
@@ -12,7 +13,9 @@ const COMMANDES_UTILITAIRES = String.raw`'^\s*(copy|set|show|do|call|vacuum|anal
 // position, regexp_matches retient l'alternative la plus longue. Ce qui reste tel quel (mots, identifiants,
 // ponctuation) forme un seul jeton : le coût suit le nombre de jetons, qui sans ce regroupement décuple
 // (~60 ms par texte de 10 000 caractères au lieu de ~5). Le corps d'un $balise$ ne se découpe pas
-// en jetons : on cherche la balise fermante, puis on relit la suite. Un jeton non fermé (texte tronqué par
+// en jetons : on cherche la balise fermante, puis on relit la suite. Relire la suite à chaque balise rend le
+// coût quadratique en nombre de balises (37 s pour 1 000 dans 10 000 caractères) : au-delà de 40 000
+// caractères relus (~0,5 s au pire), le reste est masqué par ?. Un jeton non fermé (texte tronqué par
 // pg_stat_statements) masque tout jusqu'à la fin. Un commentaire imbriqué masque aussi tout jusqu'à la fin,
 // comme un antislash dans une chaîne ordinaire : selon standard_conforming_strings de la session qui l'a
 // envoyée, il échappe ou non l'apostrophe suivante, et l'une des deux lectures ferait fuir la suite.
@@ -56,8 +59,11 @@ DECLARE
   balise text;
   position_balise int;
   fin_corps int;
+  relecture_max constant int := 40000;
+  relus int := 0;
 BEGIN
   LOOP
+    relus := relus + length(reste);
     WITH jetons AS (
       SELECT j[1] AS jeton, rang,
         sum(length(j[1])) OVER (ORDER BY rang) - length(j[1]) AS debut
@@ -89,6 +95,9 @@ BEGIN
     END IF;
     resultat := resultat || balise || '?' || balise;
     reste := substr(reste, fin_corps + length(balise));
+    IF reste <> '' AND relus + length(reste) > relecture_max THEN
+      RETURN resultat || '?';
+    END IF;
   END LOOP;
   RETURN resultat;
 END

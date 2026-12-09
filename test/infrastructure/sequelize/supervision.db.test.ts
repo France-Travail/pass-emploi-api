@@ -160,6 +160,24 @@ describe('schéma supervision', () => {
     }
   })
 
+  it("masque en moins d'une seconde un texte de 1 000 blocs dollar, sans rien laisser sortir", async () => {
+    // Given
+    const texte = Array.from(
+      { length: 1000 },
+      (_, i) => `$a$ secret${i} $a$`
+    ).join(' ')
+
+    // When
+    const debut = Date.now()
+    const masque = await masquer(texte)
+    const duree = Date.now() - debut
+
+    // Then
+    expect(duree).to.be.below(1000)
+    expect(masque).not.to.include('secret')
+    expect(masque).to.match(/^\$a\$\?\$a\$( \$a\$\?\$a\$)*\?$/)
+  })
+
   it('les fonctions se créent sans pg_stat_statements', async () => {
     // When
     const fonctions = await sequelize.query<{ proname: string }>(
