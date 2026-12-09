@@ -341,16 +341,10 @@ describe('droits du lecteur de supervision', () => {
     return createurs.map(({ grantee }) => grantee)
   }
 
-  before(async () => {
-    sequelize = getDatabase().sequelize
-    publicPouvaitCreerDansPublic = (await createursDansPublic()).includes(
-      'PUBLIC'
-    )
-  })
-
-  afterEach(async () => {
+  async function nettoyer(): Promise<void> {
     await sequelize.query(
-      'DROP TABLE IF EXISTS public.table_creee_apres_coup, sequelize.table_creee_apres_coup'
+      `DROP TABLE IF EXISTS public.table_creee_apres_coup, sequelize.table_creee_apres_coup;
+       DROP FUNCTION IF EXISTS supervision.fonction_creee_apres_coup()`
     )
     const [{ existe }] = await lire<{ existe: boolean }>(
       'select exists (select 1 from pg_roles where rolname = $1) as existe',
@@ -362,8 +356,20 @@ describe('droits du lecteur de supervision', () => {
     }
     if (publicPouvaitCreerDansPublic) {
       await sequelize.query('GRANT CREATE ON SCHEMA public TO PUBLIC')
+    } else {
+      await sequelize.query('REVOKE CREATE ON SCHEMA public FROM PUBLIC')
     }
+  }
+
+  before(async () => {
+    sequelize = getDatabase().sequelize
+    publicPouvaitCreerDansPublic = (await createursDansPublic()).includes(
+      'PUBLIC'
+    )
+    await nettoyer()
   })
+
+  afterEach(nettoyer)
 
   async function creerLecteurCommeScalingo(): Promise<void> {
     await sequelize.query(`CREATE ROLE ${LECTEUR}`)
@@ -467,6 +473,24 @@ describe('droits du lecteur de supervision', () => {
 
     // Then
     expect(await createursDansPublic()).to.deep.equal([])
+  })
+
+  it('une fonction ajoutée après coup sans REVOKE reste inexécutable par le lecteur', async () => {
+    // Given
+    await creerLecteurCommeScalingo()
+    await sequelize.query(
+      "CREATE FUNCTION supervision.fonction_creee_apres_coup() RETURNS int LANGUAGE sql AS 'select 1'"
+    )
+
+    // When
+    await restreindreLecteur()
+
+    // Then
+    const [{ executable }] = await lire<{ executable: boolean }>(
+      "select has_function_privilege($1, 'supervision.fonction_creee_apres_coup()', 'EXECUTE') as executable",
+      [LECTEUR]
+    )
+    expect(executable).to.equal(false)
   })
 
   it('rejouable', async () => {

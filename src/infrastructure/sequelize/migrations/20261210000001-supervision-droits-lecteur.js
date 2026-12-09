@@ -7,6 +7,8 @@
 // Un rôle qui crée dans public pourrait y poser une vue pg_stat_statements, lue ensuite par les fonctions
 // SECURITY DEFINER là où l'extension manque. PUBLIC garde CREATE sur public dans une base montée depuis
 // PostgreSQL 14 ou avant ; seul le propriétaire du schéma (ou un membre de son rôle) peut le retirer.
+// Une fonction créée plus tard dans supervision reçoit EXECUTE pour PUBLIC : le rejeu le retire, pour que
+// le lecteur n'exécute jamais que les sept fonctions de supervision.
 const DROITS_DU_LECTEUR = String.raw`
 CREATE SCHEMA IF NOT EXISTS supervision;
 
@@ -43,7 +45,7 @@ BEGIN
     EXECUTE format('REVOKE CREATE ON SCHEMA public FROM PUBLIC, %I', lecteur);
   END IF;
 
-  EXECUTE format('REVOKE ALL ON ALL ROUTINES IN SCHEMA supervision FROM %I', lecteur);
+  EXECUTE format('REVOKE ALL ON ALL ROUTINES IN SCHEMA supervision FROM PUBLIC, %I', lecteur);
   EXECUTE format('GRANT USAGE ON SCHEMA supervision TO %I', lecteur);
   FOR fonction IN
     SELECT oid::regprocedure FROM pg_proc
