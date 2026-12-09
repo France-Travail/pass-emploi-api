@@ -19,7 +19,7 @@ import {
   ApiSecurity,
   ApiTags
 } from '@nestjs/swagger'
-import { EnregistrerVerificationStatutFTCommandHandler } from '../../application/commands/enregistrer-verification-statut-ft.command.handler'
+import { MettreAJourDispositifFTCommandHandler } from '../../application/commands/mettre-a-jour-dispositif-ft.command.handler'
 import { UpdateUtilisateurInviteCommandHandler } from '../../application/commands/update-utilisateur-invite.command.handler'
 import {
   UpdateUtilisateurCommand,
@@ -40,12 +40,11 @@ import { CustomSwaggerApiOAuth2 } from '../decorators/swagger.decorator'
 import { handleResult } from './result.handler'
 import {
   GetUtilisateurQueryParams,
-  PutUtilisateurPayload,
-  PutVerificationStatutFTPayload
+  PutDispositifFTPayload,
+  PutUtilisateurPayload
 } from './validation/authentification.inputs'
 
 @Controller('auth')
-@UserJourney('authentification')
 @ApiTags('Authentification')
 export class AuthentificationController {
   constructor(
@@ -53,7 +52,7 @@ export class AuthentificationController {
     private updateUtilisateurInviteCommandHandler: UpdateUtilisateurInviteCommandHandler,
     private getUtilisateurQueryHandler: GetUtilisateurQueryHandler,
     private getChatSecretsQueryHandler: GetChatSecretsQueryHandler,
-    private enregistrerVerificationStatutFTCommandHandler: EnregistrerVerificationStatutFTCommandHandler
+    private mettreAJourDispositifFTCommandHandler: MettreAJourDispositifFTCommandHandler
   ) {}
 
   @SkipOidcAuth()
@@ -68,6 +67,7 @@ export class AuthentificationController {
       "Mode invité : crée le jeune invité s'il n'existe pas, sinon renvoie l'existant (idempotent)"
   })
   @Put('users/invite/:idAuthentification')
+  @UserJourney('authentification')
   @ApiResponse({
     type: UtilisateurQueryModel
   })
@@ -94,6 +94,7 @@ export class AuthentificationController {
       "Récupère un utilisateur jeune/conseiller, crée le conseiller PE/Milo si il n'existe pas"
   })
   @Put('users/:idAuthentification')
+  @UserJourney('authentification')
   @ApiResponse({
     type: UtilisateurQueryModel
   })
@@ -121,6 +122,7 @@ export class AuthentificationController {
     summary: 'Récupère un utilisateur jeune/conseiller'
   })
   @Get('users/:idAuthentification')
+  @UserJourney('rafraichissement_token')
   @ApiResponse({
     type: UtilisateurAvecStatutFTQueryModel
   })
@@ -149,26 +151,23 @@ export class AuthentificationController {
   )
   @ApiOperation({
     summary:
-      "Enregistre le statut France Travail d'un jeune non accompagné, vérifié par connect au refresh de token",
+      "Met à jour le dispositif d'un jeune France Travail non accompagné, d'après son statut lu chez France Travail",
     description:
-      "Corps : { dispositif: DEMANDEUR_D_EMPLOI | ESPACE_CANDIDAT } ou { echec: true }. Le dispositif n'est modifié que si le jeune est toujours non accompagné. Renvoie l'utilisateur avec son profil à jour, à recopier dans les tokens."
+      "Le dispositif n'est modifié que si le jeune est toujours non accompagné. Renvoie l'utilisateur avec son profil à jour, à recopier dans les tokens."
   })
   @Put('users/:idAuthentification/dispositif')
+  @UserJourney('rafraichissement_token')
   @ApiResponse({
-    type: UtilisateurAvecStatutFTQueryModel
+    type: UtilisateurQueryModel
   })
-  async putVerificationStatutFT(
+  async putDispositifFT(
     @Param('idAuthentification') idAuthentification: string,
-    @Body() payload: PutVerificationStatutFTPayload
-  ): Promise<UtilisateurAvecStatutFTQueryModel> {
-    const result =
-      await this.enregistrerVerificationStatutFTCommandHandler.execute({
-        idAuthentification,
-        resultat:
-          payload.echec === true
-            ? { echec: true }
-            : { dispositif: payload.dispositif! }
-      })
+    @Body() payload: PutDispositifFTPayload
+  ): Promise<UtilisateurQueryModel> {
+    const result = await this.mettreAJourDispositifFTCommandHandler.execute({
+      idAuthentification,
+      dispositif: payload.dispositif
+    })
 
     return handleResult(result)
   }
@@ -177,6 +176,7 @@ export class AuthentificationController {
     summary: 'Récupère le token et la clé de chiffrement du chat du jeune'
   })
   @Post('firebase/token')
+  @UserJourney('messagerie')
   @CustomSwaggerApiOAuth2()
   async postFirebaseToken(
     @Utilisateur() utilisateur: Authentification.Utilisateur

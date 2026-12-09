@@ -1,6 +1,6 @@
 import { HttpStatus, INestApplication } from '@nestjs/common'
 import * as request from 'supertest'
-import { EnregistrerVerificationStatutFTCommandHandler } from '../../../src/application/commands/enregistrer-verification-statut-ft.command.handler'
+import { MettreAJourDispositifFTCommandHandler } from '../../../src/application/commands/mettre-a-jour-dispositif-ft.command.handler'
 import { UpdateUtilisateurInviteCommandHandler } from '../../../src/application/commands/update-utilisateur-invite.command.handler'
 import {
   UpdateUtilisateurCommand,
@@ -33,7 +33,7 @@ import { Profil } from '../../../src/domain/profil'
 let updateUtilisateurCommandHandler: StubbedClass<UpdateUtilisateurCommandHandler>
 let updateUtilisateurInviteCommandHandler: StubbedClass<UpdateUtilisateurInviteCommandHandler>
 let getUtilisateurQueryHandler: StubbedClass<GetUtilisateurQueryHandler>
-let enregistrerVerificationStatutFTCommandHandler: StubbedClass<EnregistrerVerificationStatutFTCommandHandler>
+let mettreAJourDispositifFTCommandHandler: StubbedClass<MettreAJourDispositifFTCommandHandler>
 
 describe('AuthentificationController', () => {
   updateUtilisateurCommandHandler = stubClass(UpdateUtilisateurCommandHandler)
@@ -47,8 +47,8 @@ describe('AuthentificationController', () => {
       UpdateUtilisateurInviteCommandHandler
     )
     getUtilisateurQueryHandler = app.get(GetUtilisateurQueryHandler)
-    enregistrerVerificationStatutFTCommandHandler = app.get(
-      EnregistrerVerificationStatutFTCommandHandler
+    mettreAJourDispositifFTCommandHandler = app.get(
+      MettreAJourDispositifFTCommandHandler
     )
   })
 
@@ -503,22 +503,19 @@ describe('AuthentificationController', () => {
   })
   describe('PUT auth/users/:idAuthentification/dispositif', () => {
     const idAuthentification = 'sub-ft'
-    const utilisateur = {
-      ...unUtilisateurQueryModel({
-        type: Authentification.Type.JEUNE,
-        username: 'jeune-ft',
-        structure: Core.Structure.FT_DEMANDEUR_D_EMPLOI,
-        profil: unProfilFT(Profil.Dispositif.DEMANDEUR_D_EMPLOI)
-      }),
-      doitVerifierStatutFT: false
-    }
+    const utilisateur = unUtilisateurQueryModel({
+      type: Authentification.Type.JEUNE,
+      username: 'jeune-ft',
+      structure: Core.Structure.FT_DEMANDEUR_D_EMPLOI,
+      profil: unProfilFT(Profil.Dispositif.DEMANDEUR_D_EMPLOI)
+    })
 
-    it('enregistre le dispositif lu chez France Travail', async () => {
+    it('met à jour le dispositif lu chez France Travail', async () => {
       // Given
-      enregistrerVerificationStatutFTCommandHandler.execute
+      mettreAJourDispositifFTCommandHandler.execute
         .withArgs({
           idAuthentification,
-          resultat: { dispositif: Profil.Dispositif.DEMANDEUR_D_EMPLOI }
+          dispositif: Profil.Dispositif.DEMANDEUR_D_EMPLOI
         })
         .resolves(success(utilisateur))
 
@@ -532,31 +529,20 @@ describe('AuthentificationController', () => {
       expect(result.body).to.deep.equal(utilisateur)
     })
 
-    it("enregistre l'échec de la vérification", async () => {
-      // Given
-      enregistrerVerificationStatutFTCommandHandler.execute
-        .withArgs({ idAuthentification, resultat: { echec: true } })
-        .resolves(success(utilisateur))
-
-      // When - Then
-      await request(app.getHttpServer())
-        .put(`/auth/users/${idAuthentification}/dispositif`)
-        .set({ 'X-API-KEY': 'api-key-keycloak' })
-        .send({ echec: true })
-        .expect(HttpStatus.OK)
-    })
-
     it('retourne 404 quand le jeune est inconnu', async () => {
       // Given
-      enregistrerVerificationStatutFTCommandHandler.execute
-        .withArgs({ idAuthentification, resultat: { echec: true } })
+      mettreAJourDispositifFTCommandHandler.execute
+        .withArgs({
+          idAuthentification,
+          dispositif: Profil.Dispositif.ESPACE_CANDIDAT
+        })
         .resolves(failure(new NonTrouveError('Jeune', idAuthentification)))
 
       // When - Then
       await request(app.getHttpServer())
         .put(`/auth/users/${idAuthentification}/dispositif`)
         .set({ 'X-API-KEY': 'api-key-keycloak' })
-        .send({ echec: true })
+        .send({ dispositif: Profil.Dispositif.ESPACE_CANDIDAT })
         .expect(HttpStatus.NOT_FOUND)
     })
 
@@ -568,19 +554,11 @@ describe('AuthentificationController', () => {
         .expect(HttpStatus.BAD_REQUEST)
     })
 
-    it('retourne 400 sans dispositif ni échec', async () => {
+    it('retourne 400 sans dispositif', async () => {
       await request(app.getHttpServer())
         .put(`/auth/users/${idAuthentification}/dispositif`)
         .set({ 'X-API-KEY': 'api-key-keycloak' })
-        .send({})
-        .expect(HttpStatus.BAD_REQUEST)
-    })
-
-    it('retourne 400 quand echec ne vaut pas true', async () => {
-      await request(app.getHttpServer())
-        .put(`/auth/users/${idAuthentification}/dispositif`)
-        .set({ 'X-API-KEY': 'api-key-keycloak' })
-        .send({ echec: false })
+        .send({ echec: true })
         .expect(HttpStatus.BAD_REQUEST)
     })
 
@@ -588,7 +566,7 @@ describe('AuthentificationController', () => {
       await request(app.getHttpServer())
         .put(`/auth/users/${idAuthentification}/dispositif`)
         .set({ 'X-API-KEY': 'mauvaise-cle' })
-        .send({ echec: true })
+        .send({ dispositif: Profil.Dispositif.ESPACE_CANDIDAT })
         .expect(HttpStatus.UNAUTHORIZED)
     })
   })

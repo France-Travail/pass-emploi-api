@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common'
 import { DateTime } from 'luxon'
 import { Op, QueryTypes, Sequelize } from 'sequelize'
-import { Jeune } from '../../../domain/jeune/jeune'
+import { DispositifNonAccompagne, Jeune } from '../../../domain/jeune/jeune'
 import { Profil } from '../../../domain/profil'
 import { DateService } from '../../../utils/date-service'
 import { IdService } from '../../../utils/id-service'
@@ -245,6 +245,30 @@ export class JeuneSqlRepository implements Jeune.Repository {
     return jeunesSql.map(({ idAuthentification }) => idAuthentification)
   }
 
+  async changerDispositifNonAccompagne(
+    idAuthentification: string,
+    dispositif: DispositifNonAccompagne
+  ): Promise<boolean> {
+    const [nombreModifies] = await JeuneSqlModel.update(
+      { dispositif },
+      {
+        where: {
+          idAuthentification,
+          structure: Profil.Structure.FRANCE_TRAVAIL,
+          idConseiller: null,
+          dispositif: {
+            [Op.in]: [
+              Profil.Dispositif.DEMANDEUR_D_EMPLOI,
+              Profil.Dispositif.ESPACE_CANDIDAT
+            ],
+            [Op.ne]: dispositif
+          }
+        }
+      }
+    )
+    return nombreModifies > 0
+  }
+
   async supprimer(idJeune: string): Promise<void> {
     await this.sequelize.transaction(async () => {
       await this.supprimerEnMasse([idJeune])
@@ -307,9 +331,6 @@ export class JeuneSqlRepository implements Jeune.Repository {
         | 'idStructureMilo'
         | 'dateSignatureCGU'
         | 'peutVoirLeComptageDesHeures'
-        | 'dateVerificationStatutFT'
-        | 'dateEchecVerificationStatutFT'
-        | 'statutFTAReverifier'
       > = {
         id: jeune.id,
         nom: jeune.lastName,

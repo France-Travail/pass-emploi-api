@@ -13,17 +13,8 @@ import {
   Authentification,
   AuthentificationRepositoryToken
 } from '../../domain/authentification'
-import {
-  VerificationStatutFT,
-  VerificationStatutFTRepositoryToken
-} from '../../domain/jeune/verification-statut-ft'
-import {
-  estDispositifNonAccompagne,
-  estFranceTravail,
-  Profil,
-  TOUT_PROFIL
-} from '../../domain/profil'
-import { DateService } from '../../utils/date-service'
+import { VerificationStatutFT } from '../../domain/jeune/verification-statut-ft'
+import { Profil, TOUT_PROFIL } from '../../domain/profil'
 import {
   UtilisateurAvecStatutFTQueryModel,
   queryModelAvecStatutFT
@@ -45,10 +36,7 @@ export class GetUtilisateurQueryHandler extends QueryHandler<
   constructor(
     @Inject(AuthentificationRepositoryToken)
     private readonly authentificationRepository: Authentification.Repository,
-    @Inject(VerificationStatutFTRepositoryToken)
-    private readonly verificationStatutFTRepository: VerificationStatutFT.Repository,
-    private readonly configService: ConfigService,
-    private readonly dateService: DateService
+    private readonly configService: ConfigService
   ) {
     super('GetUtilisateurQueryHandler')
   }
@@ -89,37 +77,10 @@ export class GetUtilisateurQueryHandler extends QueryHandler<
       )
     }
 
-    return success(
-      queryModelAvecStatutFT(
-        utilisateur,
-        await this.doitVerifierStatutFT(utilisateur)
-      )
-    )
-  }
-
-  // Aucune lecture supplémentaire hors jeune FT non accompagné (vu du profil)
-  private async doitVerifierStatutFT(
-    utilisateur: Authentification.Utilisateur
-  ): Promise<boolean> {
-    if (
-      !this.configService.get('features')?.verificationStatutFT ||
-      !Authentification.estJeune(utilisateur.type) ||
-      !estFranceTravail(utilisateur.profil.structure) ||
-      !estDispositifNonAccompagne(utilisateur.profil.dispositif)
-    ) {
-      return false
-    }
-
-    const verification = await this.verificationStatutFTRepository.get(
-      utilisateur.id
-    )
-    return (
-      verification !== undefined &&
-      VerificationStatutFT.doitVerifierStatutFT(
-        verification,
-        this.dateService.now()
-      )
-    )
+    const doitVerifierStatutFT =
+      this.configService.get('features')?.verificationStatutFT === true &&
+      VerificationStatutFT.doitVerifierStatutFT(utilisateur)
+    return success(queryModelAvecStatutFT(utilisateur, doitVerifierStatutFT))
   }
 
   async authorize(): Promise<Result> {

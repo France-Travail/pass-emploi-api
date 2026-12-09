@@ -1,16 +1,15 @@
 import { ApiProperty } from '@nestjs/swagger'
 import { Type } from 'class-transformer'
 import {
-  Equals,
   IsEmail,
   IsEnum,
   IsIn,
   IsOptional,
   IsString,
-  ValidateIf,
   ValidateNested
 } from 'class-validator'
 import { Authentification } from '../../../domain/authentification'
+import { DispositifNonAccompagne } from '../../../domain/jeune/jeune'
 import { VerificationStatutFT } from '../../../domain/jeune/verification-statut-ft'
 import { Profil } from '../../../domain/profil'
 
@@ -84,23 +83,8 @@ export class GetUtilisateurQueryParams {
   dispositif?: Profil.Dispositif
 }
 
-// Soit le dispositif lu chez France Travail, soit { echec: true }
-export class PutVerificationStatutFTPayload {
-  @ApiProperty({
-    enum: VerificationStatutFT.DISPOSITIFS_VERIFIES,
-    required: false,
-    description: 'Requis sauf si echec vaut true'
-  })
-  @ValidateIf(payload => payload.echec !== true)
+export class PutDispositifFTPayload {
+  @ApiProperty({ enum: VerificationStatutFT.DISPOSITIFS_VERIFIES })
   @IsIn(VerificationStatutFT.DISPOSITIFS_VERIFIES)
-  dispositif?: VerificationStatutFT.DispositifVerifie
-
-  @ApiProperty({
-    required: false,
-    description:
-      "true si la vérification n'a pas abouti (jeton FT introuvable ou refusé, erreur FT)"
-  })
-  @IsOptional()
-  @Equals(true)
-  echec?: true
+  dispositif: DispositifNonAccompagne
 }
