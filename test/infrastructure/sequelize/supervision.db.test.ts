@@ -135,6 +135,7 @@ describe('schéma supervision', () => {
         `select 1 -- l'id du jeune\nwhere email = 'secret@x.fr'`,
         `select ? /*?*/\nwhere email = '?'`
       ],
+      [`select 1 --x\r'a\nsecret'`, `select ? /*?*/\r'?'`],
       [`select 1 /* l'utilisateur */ , 'secret'`, `select ? /*?*/ , '?'`],
       [
         `select count(*) as "nombre d'actions" from action where statut = 'secret'`,
