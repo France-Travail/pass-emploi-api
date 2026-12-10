@@ -1,0 +1,4 @@
+# Tout fichier peut exécuter du SQL avec l'utilisateur de l'app (.scalingo/, .sequelizerc,
+# scripts/, code applicatif) sans toucher aux migrations : d'où le périmètre du dépôt entier.
+# Le ruleset exige l'approbation d'un propriétaire de code, y compris pour ce fichier.
+* @France-Travail/cej
