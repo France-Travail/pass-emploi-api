@@ -339,7 +339,7 @@ describe('droits du lecteur de supervision', () => {
        where c.relnamespace in ('public'::regnamespace, 'sequelize'::regnamespace)
          and a.grantee = (select oid from pg_roles where rolname = $1)
        union all
-       select 'défaut ' || d.defaclobjtype || ' ' || a.privilege_type
+       select 'défaut ' || d.defaclobjtype::text || ' ' || a.privilege_type
        from pg_default_acl d, aclexplode(d.defaclacl) a
        where a.grantee = (select oid from pg_roles where rolname = $1)`,
       [LECTEUR]
