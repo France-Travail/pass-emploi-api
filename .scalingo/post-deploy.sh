@@ -11,5 +11,5 @@ fi
 
 yarn db:migration || exit 1
 
-node scripts/restreindre-lecteur-supervision.js || echo "::warning:: droits du lecteur de supervision non posés"
+node scripts/restreindre-lecteur-supervision.js || echo "Déploiement poursuivi : l'alerte S4a signalera les droits en trop du lecteur de supervision"
 
