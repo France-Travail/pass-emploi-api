@@ -1,5 +1,10 @@
 'use strict'
 
+// Pourquoi ce schéma : l'Elastic Agent (pass-emploi-tools) surveille cette base avec supervision_elastic, un
+// utilisateur qui ne lit aucune table. Il n'appelle que les fonctions ci-dessous : statistiques des tables, index,
+// requêtes et verrous, sans aucune donnée des utilisateurs (les valeurs des requêtes sont masquées).
+// Aucun code de l'app ne les appelle. Les droits du lecteur : scripts/restreindre-lecteur-supervision.js.
+
 const COMMANDES_UTILITAIRES = String.raw`'^\s*(copy|set|show|do|call|vacuum|analyze|create|alter|drop|truncate|grant|revoke|begin|start|commit|rollback|savepoint|release|reset|lock|refresh|cluster|reindex|discard|deallocate|prepare|execute|listen|notify|unlisten|checkpoint|explain|comment|security|declare|fetch|close|move|load)\M'`
 
 // Les review apps et la restauration locale ne copient que public et sequelize : le schéma supervision y manque

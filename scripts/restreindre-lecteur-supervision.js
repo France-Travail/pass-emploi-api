@@ -1,5 +1,10 @@
 'use strict'
 
+// Retire à supervision_elastic la lecture des tables et ne lui laisse que les fonctions du schéma supervision.
+// Lancé à chaque déploiement par .scalingo/post-deploy.sh, et pas par une migration : une migration ne passe
+// qu'une fois, or Scalingo crée ou recrée ce lecteur avec la lecture de toutes les tables.
+// Sans effet si le lecteur n'existe pas. Environ 0,1 s, aucun verrou sur les tables de l'app.
+
 const { Client } = require('pg')
 const configurations = require('../src/infrastructure/sequelize/database')
 
@@ -35,6 +40,8 @@ async function restreindreLecteur() {
 }
 
 restreindreLecteur().catch(erreur => {
-  console.error(`Droits du lecteur de supervision non posés : ${erreur.message}`)
+  console.error(
+    `Droits du lecteur de supervision non posés : ${erreur.message}`
+  )
   process.exitCode = 1
 })
