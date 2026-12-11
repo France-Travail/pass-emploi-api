@@ -53,7 +53,8 @@ export class TelechargerFichierQueryHandler extends QueryHandler<
   }
 
   async handle(
-    query: TelechargerFichierQuery
+    query: TelechargerFichierQuery,
+    utilisateur: Authentification.Utilisateur
   ): Promise<Result<TelechargerFichierQueryModel>> {
     const fichierMetadata = (await this.fichierRepository.getFichierMetadata(
       query.idFichier
@@ -63,6 +64,14 @@ export class TelechargerFichierQueryHandler extends QueryHandler<
       return failure(
         new RessourceIndisponibleError(
           `Le fichier ${query.idFichier} n'est plus disponible`
+        )
+      )
+    }
+
+    if (attendUneAnalyseSaine(fichierMetadata, utilisateur)) {
+      return failure(
+        new RessourceIndisponibleError(
+          `Le fichier ${query.idFichier} n'a pas encore été déclaré sain par l'antivirus`
         )
       )
     }
@@ -93,4 +102,15 @@ export class TelechargerFichierQueryHandler extends QueryHandler<
         )
     }
   }
+}
+
+function attendUneAnalyseSaine(
+  fichierMetadata: FichierMetadata,
+  utilisateur: Authentification.Utilisateur
+): boolean {
+  return (
+    Authentification.estJeune(fichierMetadata.typeCreateur) &&
+    fichierMetadata.idCreateur !== utilisateur.id &&
+    !fichierMetadata.analyseSaine
+  )
 }

@@ -60,6 +60,7 @@ describe('FichierSqlS3Repository', () => {
         fichierImage.dateCreation
       )
       expect(fichierCree.idMessage).to.be.deep.equal(fichierImage.idMessage)
+      expect(fichierCree.analyseSaine).to.be.false()
     })
   })
 
@@ -200,6 +201,23 @@ describe('FichierSqlS3Repository', () => {
         'uuid-analyse'
       )
       expect(result).to.deep.equal(emptySuccess())
+    })
+  })
+
+  describe('.marquerAnalyseSaine', () => {
+    it("enregistre que l'antivirus a déclaré le fichier sain", async () => {
+      // Given
+      const fichier = unFichier()
+      await fichierSqlS3Repository.save(fichier)
+
+      // When
+      await fichierSqlS3Repository.marquerAnalyseSaine(fichier.id)
+
+      // Then
+      const metadata = await fichierSqlS3Repository.getFichierMetadata(
+        fichier.id
+      )
+      expect(metadata?.analyseSaine).to.be.true()
     })
   })
 })
