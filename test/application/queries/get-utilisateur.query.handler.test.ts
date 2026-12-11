@@ -1,3 +1,4 @@
+import { ConfigService } from '@nestjs/config'
 import { StubbedType, stubInterface } from '@salesforce/ts-sinon'
 import { SinonSandbox } from 'sinon'
 import { Authentification } from 'src/domain/authentification'
@@ -11,7 +12,7 @@ import {
 } from '../../../src/application/queries/get-utilisateur.query.handler'
 import { failure, success } from '../../../src/building-blocks/types/result'
 import { createSandbox, expect } from '../../utils'
-import { queryModelFromUtilisateur } from '../../../src/application/queries/query-models/authentification.query-model'
+import { queryModelAvecStatutFT } from '../../../src/application/queries/query-models/authentification.query-model'
 import { NonTrouveError } from '../../../src/building-blocks/types/domain-error'
 import { Profil } from '../../../src/domain/profil'
 import { unProfilFT, unProfilMilo } from '../../fixtures/profil.fixture'
@@ -21,13 +22,19 @@ describe('GetUtilisateurQueryHandler', () => {
   let getUtilisateurQueryHandler: GetUtilisateurQueryHandler
   let sandbox: SinonSandbox
 
-  before(() => {
+  const construireHandler = (
+    verificationStatutFT: boolean
+  ): GetUtilisateurQueryHandler =>
+    new GetUtilisateurQueryHandler(
+      authentificationRepository,
+      new ConfigService({ features: { verificationStatutFT } })
+    )
+
+  beforeEach(() => {
     sandbox = createSandbox()
     authentificationRepository = stubInterface(sandbox)
 
-    getUtilisateurQueryHandler = new GetUtilisateurQueryHandler(
-      authentificationRepository
-    )
+    getUtilisateurQueryHandler = construireHandler(true)
   })
 
   afterEach(() => {
@@ -53,7 +60,7 @@ describe('GetUtilisateurQueryHandler', () => {
 
       // Then
       expect(result).to.deep.equal(
-        success(queryModelFromUtilisateur(unUtilisateurJeune()))
+        success(queryModelAvecStatutFT(unUtilisateurJeune(), false))
       )
     })
     it('retourne le jeune France Travail quel que soit le dispositif demandé', async () => {
@@ -77,7 +84,7 @@ describe('GetUtilisateurQueryHandler', () => {
 
       // Then
       expect(result).to.deep.equal(
-        success(queryModelFromUtilisateur(jeuneBRSA))
+        success(queryModelAvecStatutFT(jeuneBRSA, false))
       )
     })
     it('retourne le conseiller utilisateur', async () => {
@@ -96,7 +103,7 @@ describe('GetUtilisateurQueryHandler', () => {
 
       // Then
       expect(result).to.deep.equal(
-        success(queryModelFromUtilisateur(unUtilisateurConseiller()))
+        success(queryModelAvecStatutFT(unUtilisateurConseiller(), false))
       )
     })
     it('retourne le conseiller France Travail quel que soit le dispositif demandé', async () => {
@@ -118,7 +125,7 @@ describe('GetUtilisateurQueryHandler', () => {
 
       // Then
       expect(result).to.deep.equal(
-        success(queryModelFromUtilisateur(conseillerBRSA))
+        success(queryModelAvecStatutFT(conseillerBRSA, false))
       )
     })
     it('retourne non trouvé quand conseiller avec mauvaise structure', async () => {
@@ -159,6 +166,67 @@ describe('GetUtilisateurQueryHandler', () => {
       // Then
       expect(result).to.deep.equal(
         failure(new NonTrouveError('Utilisateur', query.idAuthentification))
+      )
+    })
+  })
+
+  describe('doitVerifierStatutFT', () => {
+    const queryJeuneFT: GetUtilisateurQuery = {
+      idAuthentification: 'sub-ft',
+      typeUtilisateur: Authentification.Type.JEUNE,
+      profil: unProfilFT(Profil.Dispositif.ESPACE_CANDIDAT)
+    }
+
+    it('vaut true pour un jeune FT non accompagné', async () => {
+      // Given
+      const jeuneEspaceCandidat = unUtilisateurJeune({
+        profil: unProfilFT(Profil.Dispositif.ESPACE_CANDIDAT)
+      })
+      authentificationRepository.getJeuneByStructureEtDispositifs.resolves(
+        jeuneEspaceCandidat
+      )
+
+      // When
+      const result = await getUtilisateurQueryHandler.handle(queryJeuneFT)
+
+      // Then
+      expect(result).to.deep.equal(
+        success(queryModelAvecStatutFT(jeuneEspaceCandidat, true))
+      )
+    })
+
+    it('vaut false pour un jeune FT accompagné', async () => {
+      // Given
+      const jeuneCEJ = unUtilisateurJeune({ profil: unProfilFT() })
+      authentificationRepository.getJeuneByStructureEtDispositifs.resolves(
+        jeuneCEJ
+      )
+
+      // When
+      const result = await getUtilisateurQueryHandler.handle(queryJeuneFT)
+
+      // Then
+      expect(result).to.deep.equal(
+        success(queryModelAvecStatutFT(jeuneCEJ, false))
+      )
+    })
+
+    it("vaut false quand l'interrupteur est coupé", async () => {
+      // Given
+      getUtilisateurQueryHandler = construireHandler(false)
+      const jeuneEspaceCandidat = unUtilisateurJeune({
+        profil: unProfilFT(Profil.Dispositif.ESPACE_CANDIDAT)
+      })
+      authentificationRepository.getJeuneByStructureEtDispositifs.resolves(
+        jeuneEspaceCandidat
+      )
+
+      // When
+      const result = await getUtilisateurQueryHandler.handle(queryJeuneFT)
+
+      // Then
+      expect(result).to.deep.equal(
+        success(queryModelAvecStatutFT(jeuneEspaceCandidat, false))
       )
     })
   })

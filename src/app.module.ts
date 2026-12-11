@@ -268,6 +268,7 @@ import { GetRecherchesQueryHandler } from './application/queries/get-recherches.
 import { GetSuggestionsQueryHandler } from './application/queries/get-suggestions.query.handler.db'
 import { GetSuiviSemainePoleEmploiQueryHandler } from './application/queries/get-suivi-semaine-pole-emploi.query.handler'
 import { GetUtilisateurQueryHandler } from './application/queries/get-utilisateur.query.handler'
+import { MettreAJourDispositifFTCommandHandler } from './application/commands/mettre-a-jour-dispositif-ft.command.handler'
 import { GetAccueilJeuneMiloQueryHandler } from './application/queries/milo/get-accueil-jeune-milo.query.handler.db'
 import { GetJeunesByStructureMiloQueryHandler } from './application/queries/milo/get-jeunes-by-structure-milo.query.handler.db'
 import { GetMonSuiviMiloQueryHandler } from './application/queries/milo/get-mon-suivi-jeune.milo.query.handler.db'
@@ -846,6 +847,7 @@ export function buildQueryCommandsProviders(): Provider[] {
     GetDetailJeuneQueryHandler,
     GetJeunesByEtablissementQueryHandler,
     GetUtilisateurQueryHandler,
+    MettreAJourDispositifFTCommandHandler,
     UpdateJeuneCommandHandler,
     GetJeunesEtablissementV2QueryHandler,
     GetJeunesByStructureMiloQueryHandler,

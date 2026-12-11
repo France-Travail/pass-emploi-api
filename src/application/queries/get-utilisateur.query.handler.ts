@@ -1,4 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common'
+import { ConfigService } from '@nestjs/config'
 import { NonTrouveError } from '../../building-blocks/types/domain-error'
 import { Query } from '../../building-blocks/types/query'
 import { QueryHandler } from '../../building-blocks/types/query-handler'
@@ -12,10 +13,11 @@ import {
   Authentification,
   AuthentificationRepositoryToken
 } from '../../domain/authentification'
+import { VerificationStatutFT } from '../../domain/jeune/verification-statut-ft'
 import { Profil, TOUT_PROFIL } from '../../domain/profil'
 import {
-  UtilisateurQueryModel,
-  queryModelFromUtilisateur
+  UtilisateurAvecStatutFTQueryModel,
+  queryModelAvecStatutFT
 } from './query-models/authentification.query-model'
 
 export interface GetUtilisateurQuery extends Query {
@@ -27,20 +29,21 @@ export interface GetUtilisateurQuery extends Query {
 @Injectable()
 export class GetUtilisateurQueryHandler extends QueryHandler<
   GetUtilisateurQuery,
-  Result<UtilisateurQueryModel>
+  Result<UtilisateurAvecStatutFTQueryModel>
 > {
   readonly profilsAutorises = TOUT_PROFIL
 
   constructor(
     @Inject(AuthentificationRepositoryToken)
-    private readonly authentificationRepository: Authentification.Repository
+    private readonly authentificationRepository: Authentification.Repository,
+    private readonly configService: ConfigService
   ) {
     super('GetUtilisateurQueryHandler')
   }
 
   async handle(
     query: GetUtilisateurQuery
-  ): Promise<Result<UtilisateurQueryModel>> {
+  ): Promise<Result<UtilisateurAvecStatutFTQueryModel>> {
     let utilisateur = undefined
 
     switch (query.typeUtilisateur) {
@@ -74,7 +77,10 @@ export class GetUtilisateurQueryHandler extends QueryHandler<
       )
     }
 
-    return success(queryModelFromUtilisateur(utilisateur))
+    const doitVerifierStatutFT =
+      this.configService.get('features')?.verificationStatutFT === true &&
+      VerificationStatutFT.doitVerifierStatutFT(utilisateur)
+    return success(queryModelAvecStatutFT(utilisateur, doitVerifierStatutFT))
   }
 
   async authorize(): Promise<Result> {
