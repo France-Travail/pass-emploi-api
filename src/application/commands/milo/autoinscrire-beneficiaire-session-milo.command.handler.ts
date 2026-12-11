@@ -1,6 +1,8 @@
 import { Inject } from '@nestjs/common'
 import { CommandHandler } from 'src/building-blocks/types/command-handler'
+import { GetEvenementsEnConflitQueryGetter } from 'src/application/queries/query-getters/get-evenements-en-conflit.query.getter.db'
 import {
+  ConflitHoraireError,
   DroitsInsuffisants,
   JeuneMiloSansIdDossier,
   JeuneMiloSansStructure,
@@ -61,7 +63,8 @@ export default class AutoinscrireBeneficiaireSessionMiloCommandHandler extends C
     private readonly chatCryptoService: ChatCryptoService,
     private readonly notificationService: Notification.Service,
     private readonly evenementService: EvenementService,
-    private readonly dateService: DateService
+    private readonly dateService: DateService,
+    private readonly getEvenementsEnConflitQueryGetter: GetEvenementsEnConflitQueryGetter
   ) {
     super('InscrireBeneficiaireSessionMiloCommandHandler')
   }
@@ -190,6 +193,17 @@ export default class AutoinscrireBeneficiaireSessionMiloCommandHandler extends C
       this.dateService.now()
     )
     if (isFailure(verificationInscription)) return verificationInscription
+
+    const conflits = await this.getEvenementsEnConflitQueryGetter.handle({
+      idsJeunes: [beneficiaire.id],
+      debut: sessionAllegee.debut,
+      idEvenementExclu: idSession,
+      typeUtilisateur: Authentification.Type.JEUNE,
+      tokenMilo: accesMiloBeneficiaire
+    })
+    const [evenementEnConflit] = conflits.get(beneficiaire.id) ?? []
+    if (evenementEnConflit)
+      return failure(new ConflitHoraireError(evenementEnConflit))
 
     const inscription = await this.sessionMiloRepository.inscrireBeneficiaire(
       { id: idSession, dateDebut: sessionAllegee.debut },

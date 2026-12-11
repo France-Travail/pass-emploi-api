@@ -1,3 +1,4 @@
+import { TypeEvenementEnConflit } from 'src/application/queries/query-models/evenement-en-conflit.query-model'
 import { HttpStatus, INestApplication } from '@nestjs/common'
 import { DateTime } from 'luxon'
 import {
@@ -15,11 +16,7 @@ import {
   ErreurHttp,
   NonTrouveError
 } from 'src/building-blocks/types/domain-error'
-import {
-  emptySuccess,
-  failure,
-  success
-} from 'src/building-blocks/types/result'
+import { failure, success } from 'src/building-blocks/types/result'
 import { SessionMilo } from 'src/domain/milo/session.milo'
 import * as request from 'supertest'
 import {
@@ -498,6 +495,35 @@ describe('ConseillersMiloController', () => {
   })
 
   describe('PATCH /conseillers/milo/:idConseiller/sessions/:idSession', () => {
+    it('renvoie les jeunes non inscrits pour conflit d’horaire', async () => {
+      // Given
+      const conflits = [
+        {
+          jeune: { id: 'id-luna', nom: 'Lovegood', prenom: 'Luna' },
+          evenements: [
+            {
+              id: 'id-rdv',
+              titre: 'Atelier CV',
+              type: TypeEvenementEnConflit.RENDEZ_VOUS,
+              dateHeureDebut: '2026-07-17T07:00:00.000Z',
+              dateHeureFin: '2026-07-17T08:00:00.000Z'
+            }
+          ]
+        }
+      ]
+      updateSessionCommandHandler.execute.resolves(success({ conflits }))
+
+      // When - Then
+      await request(app.getHttpServer())
+        .patch('/conseillers/milo/id-conseiller/sessions/123')
+        .send({
+          inscriptions: [{ idJeune: 'id-luna', statut: 'INSCRIT' }]
+        })
+        .set('authorization', unHeaderAuthorization())
+        .expect(HttpStatus.OK)
+        .expect({ conflits })
+    })
+
     it('met à jour la visibilite', async () => {
       // Given
       const idSession = '123'
@@ -515,7 +541,7 @@ describe('ConseillersMiloController', () => {
 
       updateSessionCommandHandler.execute
         .withArgs(command, unUtilisateurDecode())
-        .resolves(emptySuccess())
+        .resolves(success({ conflits: [] }))
 
       // When - Then
       await request(app.getHttpServer())
@@ -548,7 +574,7 @@ describe('ConseillersMiloController', () => {
 
       updateSessionCommandHandler.execute
         .withArgs(command, unUtilisateurDecode())
-        .resolves(emptySuccess())
+        .resolves(success({ conflits: [] }))
 
       // When - Then
       await request(app.getHttpServer())
@@ -596,7 +622,7 @@ describe('ConseillersMiloController', () => {
 
       updateSessionCommandHandler.execute
         .withArgs(command, unUtilisateurDecode())
-        .resolves(emptySuccess())
+        .resolves(success({ conflits: [] }))
 
       // When - Then
       await request(app.getHttpServer())
@@ -635,7 +661,7 @@ describe('ConseillersMiloController', () => {
       }
       updateSessionCommandHandler.execute
         .withArgs(command, unUtilisateurDecode())
-        .resolves(emptySuccess())
+        .resolves(success({ conflits: [] }))
 
       // When - Then
       await request(app.getHttpServer())

@@ -247,6 +247,7 @@ import { GetFavorisOffresImmersionJeuneQueryHandler } from './application/querie
 import { GetFavorisServiceCiviqueJeuneQueryHandler } from './application/queries/get-favoris-service-civique-jeune.query.handler.db'
 import { GetIndicateursPourConseillerQueryHandler } from './application/queries/get-indicateurs-pour-conseiller.query.handler.db'
 import { GetJeuneHomeAgendaQueryHandler } from './application/queries/get-jeune-home-agenda.query.handler.db'
+import { GetEvenementsEnConflitQueryGetter } from './application/queries/query-getters/get-evenements-en-conflit.query.getter.db'
 import { GetJeuneHomeDemarchesQueryHandler } from './application/queries/get-jeune-home-demarches.query.handler'
 import { GetJeuneMiloByDossierQueryHandler } from './application/queries/get-jeune-milo-by-dossier.query.handler.db'
 import { GetJeunesByConseillerQueryHandler } from './application/queries/get-jeunes-by-conseiller.query.handler.db'
@@ -1018,6 +1019,7 @@ export function buildQueryCommandsProviders(): Provider[] {
     SessionsMiloFetcher,
     GetSessionsVisiblesPourLeJeuneMiloQueryGetter,
     GetSessionsAuxquellesLeJeuneEstInscritMiloQueryGetter,
+    GetEvenementsEnConflitQueryGetter,
     GetSessionsVisiblesOuInscritesPourLeJeuneMiloQueryGetter,
     GetDetailSessionConseillerMiloQueryHandler,
     GetDetailSessionJeuneMiloQueryHandler,
