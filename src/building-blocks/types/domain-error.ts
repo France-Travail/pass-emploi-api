@@ -328,6 +328,22 @@ export class BeneficiaireDejaInscritError implements DomainError {
   }
 }
 
+export class ConflitHoraireError implements DomainError {
+  static CODE = 'CONFLIT_HORAIRE'
+  readonly code: string = ConflitHoraireError.CODE
+  readonly message: string
+
+  constructor(
+    readonly evenement: {
+      titre: string
+      dateHeureDebut: string
+      dateHeureFin: string
+    }
+  ) {
+    this.message = `Le bénéficiaire est déjà inscrit à « ${evenement.titre} » sur ce créneau`
+  }
+}
+
 export class EmargementIncorrect implements DomainError {
   static CODE = 'EMARGEMENT_INCORRECT'
   readonly code: string = EmargementIncorrect.CODE

@@ -13,6 +13,7 @@ import {
   BeneficiaireDejaInscritError,
   CampagneExisteDejaError,
   CampagneNonActive,
+  ConflitHoraireError,
   CompteDiagorienteInvalideError,
   ConseillerInactifError,
   ConseillerMiloSansStructure,
@@ -76,6 +77,7 @@ function handleFailure(result: Failure): never {
     case JeuneMiloSansIdDossier.CODE:
     case NombrePlacesInsuffisantError.CODE:
     case BeneficiaireDejaInscritError.CODE:
+    case ConflitHoraireError.CODE:
     case EmargementIncorrect.CODE:
     case ConseillerNonValide.CODE:
       throw new BadRequestException(result.error, result.error.message)
