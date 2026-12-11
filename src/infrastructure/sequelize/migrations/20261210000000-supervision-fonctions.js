@@ -1,9 +1,12 @@
 'use strict'
 
-// Pourquoi ce schéma : l'Elastic Agent (pass-emploi-tools) surveille cette base avec supervision_elastic, un
-// utilisateur qui ne lit aucune table. Il n'appelle que les fonctions ci-dessous : statistiques des tables, index,
-// requêtes et verrous, sans aucune donnée des utilisateurs (les valeurs des requêtes sont masquées).
-// Aucun code de l'app ne les appelle. Les droits du lecteur : scripts/restreindre-lecteur-supervision.js.
+// Pourquoi ce schéma : l'Elastic Agent (pass-emploi-tools) suit les lenteurs de cette base dans Kibana. S'il se
+// connectait avec l'utilisateur de l'app, Elastic détiendrait un mot de passe qui a tous les droits d'écriture et
+// recevrait le texte brut des requêtes, données personnelles comprises. Il se connecte donc avec
+// supervision_elastic, qui ne lit aucune table et n'appelle que les fonctions ci-dessous : statistiques des tables,
+// index, requêtes et verrous, valeurs masquées. Scalingo réserve ces statistiques au superuser : les fonctions sont
+// SECURITY DEFINER pour les lire avec les droits de l'app. Aucun code de l'app ne les appelle.
+// Droits du lecteur : scripts/restreindre-lecteur-supervision.js.
 
 const COMMANDES_UTILITAIRES = String.raw`'^\s*(copy|set|show|do|call|vacuum|analyze|create|alter|drop|truncate|grant|revoke|begin|start|commit|rollback|savepoint|release|reset|lock|refresh|cluster|reindex|discard|deallocate|prepare|execute|listen|notify|unlisten|checkpoint|explain|comment|security|declare|fetch|close|move|load)\M'`
 
