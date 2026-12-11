@@ -9,5 +9,7 @@ if [[ $APP =~ "pass-emploi-api-staging-pr" ]] ; then
   pg_restore --clean --if-exists --no-owner --no-privileges --no-comments --dbname $DATABASE_URL dump.pgsql
 fi
 
-yarn db:migration
+yarn db:migration || exit 1
+
+node scripts/restreindre-lecteur-supervision.js || echo "Déploiement poursuivi : l'alerte S4a signalera les droits en trop du lecteur de supervision"
 
