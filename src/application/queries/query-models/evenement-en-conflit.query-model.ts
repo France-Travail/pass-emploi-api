@@ -22,3 +22,32 @@ export class EvenementEnConflitQueryModel {
   @ApiProperty()
   dateHeureFin: string
 }
+
+export class JeuneEnConflitQueryModel {
+  @ApiProperty()
+  id: string
+
+  @ApiProperty()
+  nom: string
+
+  @ApiProperty()
+  prenom: string
+}
+
+export class ConflitInscriptionQueryModel {
+  @ApiProperty({ type: JeuneEnConflitQueryModel })
+  jeune: JeuneEnConflitQueryModel
+
+  @ApiProperty({ type: EvenementEnConflitQueryModel, isArray: true })
+  evenements: EvenementEnConflitQueryModel[]
+}
+
+export class ResultatInscriptionsSessionQueryModel {
+  @ApiProperty({
+    type: ConflitInscriptionQueryModel,
+    isArray: true,
+    description:
+      'Jeunes non inscrits car déjà inscrits à un événement à la même heure de début ; les autres modifications sont enregistrées'
+  })
+  conflits: ConflitInscriptionQueryModel[]
+}

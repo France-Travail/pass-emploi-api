@@ -1,3 +1,4 @@
+import { ResultatInscriptionsSessionQueryModel } from 'src/application/queries/query-models/evenement-en-conflit.query-model'
 import { UserJourney } from '../monitoring/user-journey.decorator'
 import {
   Body,
@@ -298,13 +299,14 @@ export class ConseillersMiloController {
   })
   @Patch(':idConseiller/sessions/:idSession')
   @UserJourney('sessions_milo')
+  @ApiResponse({ type: ResultatInscriptionsSessionQueryModel })
   async updateSession(
     @Param('idConseiller') idConseiller: string,
     @Param('idSession') idSession: string,
     @Body() updateSessionMiloPayload: UpdateSessionMiloPayload,
     @Utilisateur() utilisateur: Authentification.Utilisateur,
     @AccessToken() accessToken: string
-  ): Promise<void> {
+  ): Promise<ResultatInscriptionsSessionQueryModel> {
     const command: UpdateSessionMiloCommand = {
       idSession,
       idConseiller,

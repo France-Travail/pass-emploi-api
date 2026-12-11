@@ -137,6 +137,21 @@ export namespace SessionMilo {
     return success(inscriptionsATraiter)
   }
 
+  // Jeunes que la modification inscrit ou réinscrit, hors déjà inscrits
+  export function idsJeunesAInscrire(
+    session: SessionMilo,
+    inscriptions: Modification.Inscription[]
+  ): string[] {
+    const inscriptionsExistantes = getInscriptionsExistantes(session)
+    return inscriptions
+      .filter(
+        ({ idJeune, statut }) =>
+          statut === Modification.StatutInscription.INSCRIT &&
+          !Inscription.estInscrit(inscriptionsExistantes.get(idJeune)?.statut)
+      )
+      .map(({ idJeune }) => idJeune)
+  }
+
   export function emarger(
     session: SessionMilo,
     emargements: Modification.Emargement[],
