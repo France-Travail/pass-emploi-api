@@ -266,8 +266,7 @@ export const configurationSchema = Joi.object({
     notifierRendezVousMilo: Joi.boolean(),
     recupererStructureMilo: Joi.boolean(),
     activerRecuperationChat: Joi.boolean(),
-    migrationAijAvenirPro: Joi.boolean(),
-    verificationStatutFT: Joi.boolean()
+    migrationAijAvenirPro: Joi.boolean()
   }),
   values: Joi.object({
     maxRechercheConseillers: Joi.number()

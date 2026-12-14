@@ -1,5 +1,4 @@
 import { Inject, Injectable } from '@nestjs/common'
-import { ConfigService } from '@nestjs/config'
 import { NonTrouveError } from '../../building-blocks/types/domain-error'
 import { Query } from '../../building-blocks/types/query'
 import { QueryHandler } from '../../building-blocks/types/query-handler'
@@ -35,8 +34,7 @@ export class GetUtilisateurQueryHandler extends QueryHandler<
 
   constructor(
     @Inject(AuthentificationRepositoryToken)
-    private readonly authentificationRepository: Authentification.Repository,
-    private readonly configService: ConfigService
+    private readonly authentificationRepository: Authentification.Repository
   ) {
     super('GetUtilisateurQueryHandler')
   }
@@ -77,10 +75,12 @@ export class GetUtilisateurQueryHandler extends QueryHandler<
       )
     }
 
-    const doitVerifierStatutFT =
-      this.configService.get('features')?.verificationStatutFT === true &&
-      VerificationStatutFT.doitVerifierStatutFT(utilisateur)
-    return success(queryModelAvecStatutFT(utilisateur, doitVerifierStatutFT))
+    return success(
+      queryModelAvecStatutFT(
+        utilisateur,
+        VerificationStatutFT.doitVerifierStatutFT(utilisateur)
+      )
+    )
   }
 
   async authorize(): Promise<Result> {

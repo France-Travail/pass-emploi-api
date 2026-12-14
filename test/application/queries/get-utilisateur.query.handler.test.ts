@@ -1,4 +1,3 @@
-import { ConfigService } from '@nestjs/config'
 import { StubbedType, stubInterface } from '@salesforce/ts-sinon'
 import { SinonSandbox } from 'sinon'
 import { Authentification } from 'src/domain/authentification'
@@ -22,19 +21,13 @@ describe('GetUtilisateurQueryHandler', () => {
   let getUtilisateurQueryHandler: GetUtilisateurQueryHandler
   let sandbox: SinonSandbox
 
-  const construireHandler = (
-    verificationStatutFT: boolean
-  ): GetUtilisateurQueryHandler =>
-    new GetUtilisateurQueryHandler(
-      authentificationRepository,
-      new ConfigService({ features: { verificationStatutFT } })
-    )
-
   beforeEach(() => {
     sandbox = createSandbox()
     authentificationRepository = stubInterface(sandbox)
 
-    getUtilisateurQueryHandler = construireHandler(true)
+    getUtilisateurQueryHandler = new GetUtilisateurQueryHandler(
+      authentificationRepository
+    )
   })
 
   afterEach(() => {
@@ -208,25 +201,6 @@ describe('GetUtilisateurQueryHandler', () => {
       // Then
       expect(result).to.deep.equal(
         success(queryModelAvecStatutFT(jeuneCEJ, false))
-      )
-    })
-
-    it("vaut false quand l'interrupteur est coupé", async () => {
-      // Given
-      getUtilisateurQueryHandler = construireHandler(false)
-      const jeuneEspaceCandidat = unUtilisateurJeune({
-        profil: unProfilFT(Profil.Dispositif.ESPACE_CANDIDAT)
-      })
-      authentificationRepository.getJeuneByStructureEtDispositifs.resolves(
-        jeuneEspaceCandidat
-      )
-
-      // When
-      const result = await getUtilisateurQueryHandler.handle(queryJeuneFT)
-
-      // Then
-      expect(result).to.deep.equal(
-        success(queryModelAvecStatutFT(jeuneEspaceCandidat, false))
       )
     })
   })
