@@ -16,6 +16,7 @@ export interface FichierMetadata {
   dateSuppression?: Date
   idMessage?: string
   idAnalyse?: string
+  analyseSaine?: boolean
 }
 export interface Fichier extends FichierMetadata {
   buffer: Buffer
@@ -46,6 +47,7 @@ export namespace Fichier {
     getFichiersBefore(date: Date): Promise<FichierMetadata[]>
     getFichierMetadata(idFichier: string): Promise<FichierMetadata | undefined>
     declencherAnalyseAsynchrone(fichier: Fichier): Promise<Result>
+    marquerAnalyseSaine(idFichier: string): Promise<void>
   }
 
   @Injectable()

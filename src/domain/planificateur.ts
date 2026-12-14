@@ -160,6 +160,7 @@ export namespace Planificateur {
 
   export type JobRecupererAnalyseAntivirus = {
     idFichier: string
+    nbEssaisApresErreur?: number
   }
 
   export type JobTraiterEvenementMilo = EvenementMilo
