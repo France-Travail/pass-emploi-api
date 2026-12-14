@@ -84,6 +84,10 @@ describe('GetCommunicationsConseillerQueryHandler (use case)', () => {
     type?: Communication.Type
     dateDebut?: Date
     dateFin?: Date | null
+    ctaLabel?: string
+    ctaUrl?: string
+    ctaUrlAndroid?: string
+    ctaUrlIos?: string
   }): {
     idPopulation: string
     destinataire: Communication.Destinataire
@@ -92,6 +96,10 @@ describe('GetCommunicationsConseillerQueryHandler (use case)', () => {
     dateFin: Date | null
     titre: string
     contenu: string
+    ctaLabel?: string
+    ctaUrl?: string
+    ctaUrlAndroid?: string
+    ctaUrlIos?: string
   } {
     return {
       idPopulation: 'PILOTE',
@@ -104,9 +112,15 @@ describe('GetCommunicationsConseillerQueryHandler (use case)', () => {
     }
   }
 
-  async function communicationsDe(
-    idConseiller: string
-  ): Promise<{ id: number; titre: string; contenu: string } | undefined> {
+  async function communicationsDe(idConseiller: string): Promise<
+    | {
+        id: number
+        titre: string
+        contenu: string
+        cta?: { label: string; url: string }
+      }
+    | undefined
+  > {
     const result = await handler.execute(
       { idConseiller },
       unUtilisateurConseiller({ id: idConseiller })
@@ -133,6 +147,58 @@ describe('GetCommunicationsConseillerQueryHandler (use case)', () => {
       titre: 'Votre application évolue',
       contenu: 'Contenu'
     })
+  })
+
+  it("n'envoie pas de bouton quand la communication n'en a pas", async () => {
+    // Given
+    await CommunicationSqlModel.create(
+      uneCommunication({ titre: 'Votre application évolue' })
+    )
+
+    // When
+    const message = await communicationsDe('conseillerCite')
+
+    // Then
+    expect(message).not.to.have.property('cta')
+  })
+
+  it('envoie le libellé et le lien du bouton', async () => {
+    // Given
+    await CommunicationSqlModel.create(
+      uneCommunication({
+        titre: 'Votre avis compte',
+        ctaLabel: 'Donner mon avis',
+        ctaUrl: 'https://tally.so/r/exemple'
+      })
+    )
+
+    // When
+    const message = await communicationsDe('conseillerCite')
+
+    // Then
+    expect(message).to.deep.include({
+      titre: 'Votre avis compte',
+      cta: { label: 'Donner mon avis', url: 'https://tally.so/r/exemple' }
+    })
+  })
+
+  it("n'envoie pas un bouton enregistré avec les seuls liens de l'app jeune", async () => {
+    // Given
+    await CommunicationSqlModel.create(
+      uneCommunication({
+        titre: 'Ancien bouton',
+        ctaLabel: 'Télécharger',
+        ctaUrlAndroid: 'https://play.google.com/store/apps/details?id=xxx',
+        ctaUrlIos: 'https://apps.apple.com/app/apple-store/id123'
+      })
+    )
+
+    // When
+    const message = await communicationsDe('conseillerCite')
+
+    // Then
+    expect(message).to.deep.include({ titre: 'Ancien bouton' })
+    expect(message).not.to.have.property('cta')
   })
 
   it("n'affiche pas une communication avant sa date de début ni à partir de sa date de fin", async () => {

@@ -74,6 +74,9 @@ export class CommunicationSupportQueryModel {
   @ApiPropertyOptional()
   ctaLabel?: string
 
+  @ApiPropertyOptional({ description: 'CONSEILLER seulement' })
+  ctaUrl?: string
+
   @ApiPropertyOptional()
   ctaUrlAndroid?: string
 

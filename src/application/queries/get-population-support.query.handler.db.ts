@@ -176,6 +176,7 @@ export function toPopulationSupportQueryModel(
       titre: co.titre,
       contenu: co.contenu,
       ctaLabel: co.ctaLabel ?? undefined,
+      ctaUrl: co.ctaUrl ?? undefined,
       ctaUrlAndroid: co.ctaUrlAndroid ?? undefined,
       ctaUrlIos: co.ctaUrlIos ?? undefined,
       typeNotification: co.typeNotification ?? undefined,

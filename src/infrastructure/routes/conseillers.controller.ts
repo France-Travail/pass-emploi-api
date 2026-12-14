@@ -242,7 +242,7 @@ export class ConseillersController {
   @ApiOperation({
     summary: 'Message informatif à afficher au conseiller',
     description:
-      'La communication visible maintenant qui vise le conseiller ; s’il y en a plusieurs, celle dont la fin est la plus proche. Objet vide sinon.'
+      'La communication visible maintenant qui vise le conseiller ; s’il y en a plusieurs, celle dont la fin est la plus proche. Objet vide sinon. `cta` est présent quand la communication a un bouton.'
   })
   @Get(':idConseiller/communications')
   @ApiResponse({ type: CommunicationsConseillerQueryModel })

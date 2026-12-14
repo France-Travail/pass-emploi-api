@@ -124,6 +124,42 @@ describe('Communications : handlers support', () => {
       if (!isSuccess(population)) throw new Error('devrait réussir')
       expect(population.data.communications[0].dateFin).to.equal(undefined)
     })
+
+    it("enregistre le libellé et le lien du bouton d'une communication CONSEILLER", async () => {
+      // When
+      const result = await handler.handle({
+        ...commande,
+        ctaLabel: 'Donner mon avis',
+        ctaUrl: 'https://tally.so/r/exemple'
+      })
+
+      // Then
+      expect(isSuccess(result)).to.equal(true)
+      const population = await getPopulation.handle({ idPopulation: 'PHASE_C' })
+      if (!isSuccess(population)) throw new Error('devrait réussir')
+      expect(population.data.communications[0]).to.deep.include({
+        ctaLabel: 'Donner mon avis',
+        ctaUrl: 'https://tally.so/r/exemple',
+        ctaUrlAndroid: undefined,
+        ctaUrlIos: undefined
+      })
+    })
+
+    it("refuse un bouton CONSEILLER dont le lien n'est pas en https, sans rien enregistrer", async () => {
+      // When
+      const result = await handler.handle({
+        ...commande,
+        ctaLabel: 'Donner mon avis',
+        ctaUrl: 'tally.so/r/exemple'
+      })
+
+      // Then
+      expect(isFailure(result)).to.equal(true)
+      if (isFailure(result)) {
+        expect(result.error).to.be.an.instanceOf(MauvaiseCommandeError)
+      }
+      expect(await CommunicationSqlModel.count()).to.equal(0)
+    })
   })
 
   describe('ModifierCommunicationCommandHandler', () => {
@@ -138,9 +174,8 @@ describe('Communications : handlers support', () => {
       // Given
       const resultCreation = await creer.handle({
         ...commande,
-        ctaLabel: 'Télécharger',
-        ctaUrlAndroid: 'https://android',
-        ctaUrlIos: 'https://ios'
+        ctaLabel: 'Donner mon avis',
+        ctaUrl: 'https://tally.so/r/exemple'
       })
       if (!isSuccess(resultCreation)) throw new Error('devrait réussir')
       const idCommunication = resultCreation.data.id
@@ -165,9 +200,8 @@ describe('Communications : handlers support', () => {
       // Given
       const resultCreation = await creer.handle({
         ...commande,
-        ctaLabel: 'Télécharger',
-        ctaUrlAndroid: 'https://android',
-        ctaUrlIos: 'https://ios'
+        ctaLabel: 'Donner mon avis',
+        ctaUrl: 'https://tally.so/r/exemple'
       })
       if (!isSuccess(resultCreation)) throw new Error('devrait réussir')
       const idCommunication = resultCreation.data.id
@@ -180,6 +214,34 @@ describe('Communications : handlers support', () => {
       const population = await getPopulation.handle({ idPopulation: 'PHASE_C' })
       if (!isSuccess(population)) throw new Error('devrait réussir')
       expect(population.data.communications[0].ctaLabel).to.equal(undefined)
+      expect(population.data.communications[0].ctaUrl).to.equal(undefined)
+    })
+
+    it("change le lien du bouton d'une communication CONSEILLER", async () => {
+      // Given
+      const resultCreation = await creer.handle({
+        ...commande,
+        ctaLabel: 'Donner mon avis',
+        ctaUrl: 'https://tally.so/r/exemple'
+      })
+      if (!isSuccess(resultCreation)) throw new Error('devrait réussir')
+
+      // When
+      const result = await handler.handle({
+        ...commande,
+        id: resultCreation.data.id,
+        ctaLabel: 'Répondre au questionnaire',
+        ctaUrl: 'https://tally.so/r/autre'
+      })
+
+      // Then
+      expect(isSuccess(result)).to.equal(true)
+      const population = await getPopulation.handle({ idPopulation: 'PHASE_C' })
+      if (!isSuccess(population)) throw new Error('devrait réussir')
+      expect(population.data.communications[0]).to.deep.include({
+        ctaLabel: 'Répondre au questionnaire',
+        ctaUrl: 'https://tally.so/r/autre'
+      })
     })
 
     it("refuse quand la communication n'existe pas", async () => {

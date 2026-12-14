@@ -43,6 +43,9 @@ export class CommunicationSqlModel extends Model {
   @Column({ field: 'cta_label', type: DataType.STRING })
   ctaLabel: string | null
 
+  @Column({ field: 'cta_url', type: DataType.TEXT })
+  ctaUrl: string | null
+
   @Column({ field: 'cta_url_android', type: DataType.STRING })
   ctaUrlAndroid: string | null
 

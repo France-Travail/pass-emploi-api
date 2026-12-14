@@ -24,16 +24,18 @@ export class CommunicationSqlRepository implements Communication.Repository {
   async getMessageInformatifDuConseiller(
     idsPopulations: string[],
     maintenant: DateTime
-  ): Promise<Communication.MessageInformatif | undefined> {
+  ): Promise<Communication.MessageInformatifConseiller | undefined> {
     if (!idsPopulations.length) return undefined
 
     const rows = await this.sequelize.query<{
       id: number
       titre: string
       contenu: string
+      cta_label: string | null
+      cta_url: string | null
     }>(
       `
-        SELECT co.id, co.titre, co.contenu
+        SELECT co.id, co.titre, co.contenu, co.cta_label, co.cta_url
         FROM communication co
         WHERE co.id_population IN (:idsPopulations)
           AND co.destinataire = :destinataire
@@ -52,7 +54,18 @@ export class CommunicationSqlRepository implements Communication.Repository {
         type: QueryTypes.SELECT
       }
     )
-    return rows[0]
+    const row = rows[0]
+    if (!row) return undefined
+
+    const message: Communication.MessageInformatifConseiller = {
+      id: row.id,
+      titre: row.titre,
+      contenu: row.contenu
+    }
+    if (row.cta_label && row.cta_url) {
+      message.cta = { label: row.cta_label, url: row.cta_url }
+    }
+    return message
   }
 
   async getMessageInformatifDuJeune(
