@@ -302,6 +302,28 @@ describe('RendezvousController', () => {
         updateRendezVousCommandHandler.execute
       ).to.have.be.calledWithExactly(expectedCommand, unUtilisateurDecode())
     })
+    it('traite une modalité, une adresse et un organisme vides comme absents', async () => {
+      // Given
+      updateRendezVousCommandHandler.execute.resolves(
+        success({ id: rendezvous.id })
+      )
+
+      // When
+      await request(app.getHttpServer())
+        .put(`/rendezvous/${rendezvous.id}`)
+        .set('authorization', unHeaderAuthorization())
+        .send({ ...payload, modality: '', adresse: '', organisme: '' })
+        .expect(HttpStatus.OK)
+
+      // Then
+      expect(
+        updateRendezVousCommandHandler.execute.lastCall.args[0]
+      ).to.include({
+        modalite: undefined,
+        adresse: undefined,
+        organisme: undefined
+      })
+    })
     it("renvoie une 404 quand le rendez-vous n'existe pas", async () => {
       // Given
       updateRendezVousCommandHandler.execute
@@ -564,25 +586,34 @@ describe('RendezvousController', () => {
             unUtilisateurDecode()
           )
         })
-        for (const champ of ['modality', 'adresse', 'organisme'] as const) {
-          it(`accepte une chaîne vide pour ${champ}`, async () => {
-            // Given
-            const payload: CreateRendezVousPayload = {
-              jeunesIds: ['1'],
-              date: uneDatetime().toJSDate().toISOString(),
-              duration: 30,
-              invitation: true,
-              [champ]: ''
-            }
+        it('traite une modalité, une adresse et un organisme vides comme absents', async () => {
+          // Given
+          const payload: CreateRendezVousPayload = {
+            jeunesIds: ['1'],
+            date: uneDatetime().toJSDate().toISOString(),
+            duration: 30,
+            invitation: true,
+            modality: '',
+            adresse: '',
+            organisme: ''
+          }
 
-            // When - Then
-            await request(app.getHttpServer())
-              .post('/conseillers/41/rendezvous')
-              .set('authorization', unHeaderAuthorization())
-              .send(payload)
-              .expect(HttpStatus.CREATED)
+          // When
+          await request(app.getHttpServer())
+            .post('/conseillers/41/rendezvous')
+            .set('authorization', unHeaderAuthorization())
+            .send(payload)
+            .expect(HttpStatus.CREATED)
+
+          // Then
+          expect(
+            createRendezVousCommandHandler.execute.lastCall.args[0]
+          ).to.include({
+            modalite: undefined,
+            adresse: undefined,
+            organisme: undefined
           })
-        }
+        })
         it("crée le rendezvous sans jeunesIds quand c'est une animation collective", async () => {
           // Given
           const idConseiller = '41'
