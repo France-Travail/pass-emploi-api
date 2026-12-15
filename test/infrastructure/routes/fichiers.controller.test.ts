@@ -192,6 +192,20 @@ describe('FichiersController', () => {
       expect(televerserFichierCommandHandler.execute).not.to.have.been.called()
     })
 
+    const idsMessageInvalides = ['a/b', '', 'id message', '..', 'a'.repeat(65)]
+    idsMessageInvalides.forEach(idMessage => {
+      it(`renvoie une erreur 400 quand l’id du message est invalide : "${idMessage}"`, async () => {
+        // When
+        await request(app.getHttpServer())
+          .post('/fichiers')
+          .field({ jeunesIds: '1', idMessage })
+          .attach('fichier', 'test/fixtures/image.jpg')
+          .set('authorization', unHeaderAuthorization())
+          // Then
+          .expect(HttpStatus.BAD_REQUEST)
+      })
+    })
+
     ensureUserAuthenticationFailsIfInvalid('post', '/fichiers')
   })
 

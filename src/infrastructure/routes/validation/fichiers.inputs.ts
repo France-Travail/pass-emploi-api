@@ -1,5 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger'
-import { IsArray, IsOptional, IsString, ValidateIf } from 'class-validator'
+import {
+  IsArray,
+  IsOptional,
+  IsString,
+  Matches,
+  ValidateIf
+} from 'class-validator'
 import { Transform } from 'class-transformer'
 import { transformStringToArray } from './utils/transformers'
 
@@ -26,5 +32,6 @@ export class TeleverserFichierPayload {
 
   @ApiPropertyOptional()
   @IsOptional()
+  @Matches(/^[A-Za-z0-9_-]{1,64}$/)
   idMessage?: string
 }
