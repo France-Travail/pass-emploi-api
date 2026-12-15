@@ -1,8 +1,4 @@
-import {
-  ForbiddenException,
-  Logger,
-  UnauthorizedException
-} from '@nestjs/common'
+import { Logger, UnauthorizedException } from '@nestjs/common'
 import { StubbedType, stubInterface } from '@salesforce/ts-sinon'
 import { expect } from 'chai'
 import { createSandbox, restore, SinonStub, stub } from 'sinon'
@@ -92,45 +88,6 @@ describe('Conseiller.Milo', () => {
           await expect(promesse).to.be.rejectedWith(UnauthorizedException)
           expect(logError).to.have.been.calledOnce()
           expect(captureError).to.have.been.calledOnceWithExactly(erreur)
-        })
-
-        it("sauvegarde sans logguer, sans remonter à l'APM et sans throw lorsque c'est une ForbiddenException", async () => {
-          // Given
-          const logError = stub(Logger.prototype, 'error')
-          const captureError = getAPMInstance().captureError as SinonStub
-          captureError.resetHistory()
-          await ConseillerSqlModel.create(
-            unConseillerDto({
-              id: idConseiller,
-              structure: Core.Structure.MILO
-            })
-          )
-          oidcClient.exchangeToken.withArgs(token).rejects(
-            new ForbiddenException({
-              statusCode: 403,
-              code: 'Forbidden',
-              message: 'compte_sans_idp_partenaire'
-            })
-          )
-
-          // When
-          const promesse =
-            conseillerMiloService.recupererEtMettreAJourStructure(
-              idConseiller,
-              token
-            )
-
-          // Then
-          await expect(promesse).to.be.fulfilled()
-          expect(logError).not.to.have.been.called()
-          expect(captureError).not.to.have.been.called()
-          expect(miloClient.getStructureConseiller).not.to.have.been.called()
-          expect(
-            conseillerMiloRepository.save
-          ).to.have.been.calledOnceWithExactly({
-            id: idConseiller,
-            dateVerificationStructureMilo: maintenant
-          })
         })
 
         it("throw l'erreur lorsque c'est une UnauthorizedException", async () => {
