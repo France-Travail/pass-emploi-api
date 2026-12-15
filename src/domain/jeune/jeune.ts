@@ -178,6 +178,13 @@ export namespace Jeune {
       taille: number,
       apresIdAuthentification?: string
     ): Promise<string[]>
+
+    // Sans effet sur un jeune accompagné ou déjà dans ce dispositif : renvoie
+    // true seulement si le dispositif a changé.
+    changerDispositifNonAccompagne(
+      idAuthentification: string,
+      dispositif: DispositifNonAccompagne
+    ): Promise<boolean>
   }
 
   @Injectable()

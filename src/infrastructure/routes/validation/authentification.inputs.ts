@@ -9,6 +9,8 @@ import {
   ValidateNested
 } from 'class-validator'
 import { Authentification } from '../../../domain/authentification'
+import { DispositifNonAccompagne } from '../../../domain/jeune/jeune'
+import { VerificationStatutFT } from '../../../domain/jeune/verification-statut-ft'
 import { Profil } from '../../../domain/profil'
 
 export class ProfilPayload {
@@ -79,4 +81,10 @@ export class GetUtilisateurQueryParams {
   @IsOptional()
   @IsEnum(Profil.Dispositif)
   dispositif?: Profil.Dispositif
+}
+
+export class PutDispositifFTPayload {
+  @ApiProperty({ enum: VerificationStatutFT.DISPOSITIFS_VERIFIES })
+  @IsIn(VerificationStatutFT.DISPOSITIFS_VERIFIES)
+  dispositif: DispositifNonAccompagne
 }

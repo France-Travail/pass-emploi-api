@@ -482,6 +482,77 @@ describe('JeuneSqlRepository', () => {
     })
   })
 
+  describe('changerDispositifNonAccompagne', () => {
+    const dispositifDe = async (
+      id: string
+    ): Promise<Profil.Dispositif | null> =>
+      (await JeuneSqlModel.findByPk(id))!.dispositif
+
+    beforeEach(async () => {
+      const conseillerDto = unConseillerDto({
+        id: 'conseiller-ft',
+        structure: Core.Structure.POLE_EMPLOI
+      })
+      await ConseillerSqlModel.create(conseillerDto)
+      await JeuneSqlModel.bulkCreate([
+        unJeuneDto({
+          id: 'jeune-espace-candidat',
+          idAuthentification: 'sub-espace-candidat',
+          idConseiller: undefined,
+          structure: Core.Structure.FT_ESPACE_CANDIDAT
+        }),
+        unJeuneDto({
+          id: 'jeune-accompagne',
+          idAuthentification: 'sub-accompagne',
+          idConseiller: conseillerDto.id,
+          structure: Core.Structure.POLE_EMPLOI
+        })
+      ])
+    })
+
+    it("change le dispositif d'un jeune FT non accompagné", async () => {
+      // When
+      const change = await jeuneSqlRepository.changerDispositifNonAccompagne(
+        'sub-espace-candidat',
+        Profil.Dispositif.DEMANDEUR_D_EMPLOI
+      )
+
+      // Then
+      expect(change).to.be.true()
+      expect(await dispositifDe('jeune-espace-candidat')).to.equal(
+        Profil.Dispositif.DEMANDEUR_D_EMPLOI
+      )
+    })
+
+    it('ne change rien quand le jeune est déjà dans ce dispositif', async () => {
+      // When
+      const change = await jeuneSqlRepository.changerDispositifNonAccompagne(
+        'sub-espace-candidat',
+        Profil.Dispositif.ESPACE_CANDIDAT
+      )
+
+      // Then
+      expect(change).to.be.false()
+      expect(await dispositifDe('jeune-espace-candidat')).to.equal(
+        Profil.Dispositif.ESPACE_CANDIDAT
+      )
+    })
+
+    it('ne touche pas un jeune accompagné', async () => {
+      // When
+      const change = await jeuneSqlRepository.changerDispositifNonAccompagne(
+        'sub-accompagne',
+        Profil.Dispositif.DEMANDEUR_D_EMPLOI
+      )
+
+      // Then
+      expect(change).to.be.false()
+      expect(await dispositifDe('jeune-accompagne')).to.equal(
+        Profil.Dispositif.CEJ
+      )
+    })
+  })
+
   describe('save', () => {
     beforeEach(async () => {
       // Given

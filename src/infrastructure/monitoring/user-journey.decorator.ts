@@ -36,6 +36,7 @@ export type Parcours =
   | 'portefeuille_conseiller'
   | 'qualification_actions'
   | 'questionnaire'
+  | 'rafraichissement_token'
   | 'recherche_offres'
   | 'recherches_sauvegardees'
   | 'referentiels'

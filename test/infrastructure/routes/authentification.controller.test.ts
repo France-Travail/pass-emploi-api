@@ -1,5 +1,6 @@
 import { HttpStatus, INestApplication } from '@nestjs/common'
 import * as request from 'supertest'
+import { MettreAJourDispositifFTCommandHandler } from '../../../src/application/commands/mettre-a-jour-dispositif-ft.command.handler'
 import { UpdateUtilisateurInviteCommandHandler } from '../../../src/application/commands/update-utilisateur-invite.command.handler'
 import {
   UpdateUtilisateurCommand,
@@ -32,6 +33,7 @@ import { Profil } from '../../../src/domain/profil'
 let updateUtilisateurCommandHandler: StubbedClass<UpdateUtilisateurCommandHandler>
 let updateUtilisateurInviteCommandHandler: StubbedClass<UpdateUtilisateurInviteCommandHandler>
 let getUtilisateurQueryHandler: StubbedClass<GetUtilisateurQueryHandler>
+let mettreAJourDispositifFTCommandHandler: StubbedClass<MettreAJourDispositifFTCommandHandler>
 
 describe('AuthentificationController', () => {
   updateUtilisateurCommandHandler = stubClass(UpdateUtilisateurCommandHandler)
@@ -45,6 +47,9 @@ describe('AuthentificationController', () => {
       UpdateUtilisateurInviteCommandHandler
     )
     getUtilisateurQueryHandler = app.get(GetUtilisateurQueryHandler)
+    mettreAJourDispositifFTCommandHandler = app.get(
+      MettreAJourDispositifFTCommandHandler
+    )
   })
 
   describe('PUT auth/users/invite/:idUtilisateurAuth', () => {
@@ -395,7 +400,10 @@ describe('AuthentificationController', () => {
         typeUtilisateur: qp.typeUtilisateur,
         profil: unProfilMilo()
       }
-      const utilisateur = unUtilisateurQueryModel({ username: 'test' })
+      const utilisateur = {
+        ...unUtilisateurQueryModel({ username: 'test' }),
+        doitVerifierStatutFT: false
+      }
       getUtilisateurQueryHandler.execute
         .withArgs(query)
         .resolves(success(utilisateur))
@@ -493,6 +501,76 @@ describe('AuthentificationController', () => {
       })
     })
   })
+  describe('PUT auth/users/:idAuthentification/dispositif', () => {
+    const idAuthentification = 'sub-ft'
+    const utilisateur = unUtilisateurQueryModel({
+      type: Authentification.Type.JEUNE,
+      username: 'jeune-ft',
+      structure: Core.Structure.FT_DEMANDEUR_D_EMPLOI,
+      profil: unProfilFT(Profil.Dispositif.DEMANDEUR_D_EMPLOI)
+    })
+
+    it('met à jour le dispositif lu chez France Travail', async () => {
+      // Given
+      mettreAJourDispositifFTCommandHandler.execute
+        .withArgs({
+          idAuthentification,
+          dispositif: Profil.Dispositif.DEMANDEUR_D_EMPLOI
+        })
+        .resolves(success(utilisateur))
+
+      // When - Then
+      const result = await request(app.getHttpServer())
+        .put(`/auth/users/${idAuthentification}/dispositif`)
+        .set({ 'X-API-KEY': 'api-key-keycloak' })
+        .send({ dispositif: Profil.Dispositif.DEMANDEUR_D_EMPLOI })
+        .expect(HttpStatus.OK)
+
+      expect(result.body).to.deep.equal(utilisateur)
+    })
+
+    it('retourne 404 quand le jeune est inconnu', async () => {
+      // Given
+      mettreAJourDispositifFTCommandHandler.execute
+        .withArgs({
+          idAuthentification,
+          dispositif: Profil.Dispositif.ESPACE_CANDIDAT
+        })
+        .resolves(failure(new NonTrouveError('Jeune', idAuthentification)))
+
+      // When - Then
+      await request(app.getHttpServer())
+        .put(`/auth/users/${idAuthentification}/dispositif`)
+        .set({ 'X-API-KEY': 'api-key-keycloak' })
+        .send({ dispositif: Profil.Dispositif.ESPACE_CANDIDAT })
+        .expect(HttpStatus.NOT_FOUND)
+    })
+
+    it('retourne 400 pour un dispositif qui ne se lit pas chez France Travail', async () => {
+      await request(app.getHttpServer())
+        .put(`/auth/users/${idAuthentification}/dispositif`)
+        .set({ 'X-API-KEY': 'api-key-keycloak' })
+        .send({ dispositif: Profil.Dispositif.CEJ })
+        .expect(HttpStatus.BAD_REQUEST)
+    })
+
+    it('retourne 400 sans dispositif', async () => {
+      await request(app.getHttpServer())
+        .put(`/auth/users/${idAuthentification}/dispositif`)
+        .set({ 'X-API-KEY': 'api-key-keycloak' })
+        .send({ echec: true })
+        .expect(HttpStatus.BAD_REQUEST)
+    })
+
+    it('retourne 401 sans clé d’API valide', async () => {
+      await request(app.getHttpServer())
+        .put(`/auth/users/${idAuthentification}/dispositif`)
+        .set({ 'X-API-KEY': 'mauvaise-cle' })
+        .send({ dispositif: Profil.Dispositif.ESPACE_CANDIDAT })
+        .expect(HttpStatus.UNAUTHORIZED)
+    })
+  })
+
   describe('POST auth/firebase/token', () => {
     ensureUserAuthenticationFailsIfInvalid('post', '/auth/firebase/token')
   })

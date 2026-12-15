@@ -12,10 +12,11 @@ import {
   Authentification,
   AuthentificationRepositoryToken
 } from '../../domain/authentification'
+import { VerificationStatutFT } from '../../domain/jeune/verification-statut-ft'
 import { Profil, TOUT_PROFIL } from '../../domain/profil'
 import {
-  UtilisateurQueryModel,
-  queryModelFromUtilisateur
+  UtilisateurAvecStatutFTQueryModel,
+  queryModelAvecStatutFT
 } from './query-models/authentification.query-model'
 
 export interface GetUtilisateurQuery extends Query {
@@ -27,7 +28,7 @@ export interface GetUtilisateurQuery extends Query {
 @Injectable()
 export class GetUtilisateurQueryHandler extends QueryHandler<
   GetUtilisateurQuery,
-  Result<UtilisateurQueryModel>
+  Result<UtilisateurAvecStatutFTQueryModel>
 > {
   readonly profilsAutorises = TOUT_PROFIL
 
@@ -40,7 +41,7 @@ export class GetUtilisateurQueryHandler extends QueryHandler<
 
   async handle(
     query: GetUtilisateurQuery
-  ): Promise<Result<UtilisateurQueryModel>> {
+  ): Promise<Result<UtilisateurAvecStatutFTQueryModel>> {
     let utilisateur = undefined
 
     switch (query.typeUtilisateur) {
@@ -74,7 +75,12 @@ export class GetUtilisateurQueryHandler extends QueryHandler<
       )
     }
 
-    return success(queryModelFromUtilisateur(utilisateur))
+    return success(
+      queryModelAvecStatutFT(
+        utilisateur,
+        VerificationStatutFT.doitVerifierStatutFT(utilisateur)
+      )
+    )
   }
 
   async authorize(): Promise<Result> {

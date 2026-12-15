@@ -45,6 +45,14 @@ export class UtilisateurQueryModel {
   type: Authentification.Type
 }
 
+export class UtilisateurAvecStatutFTQueryModel extends UtilisateurQueryModel {
+  @ApiProperty({
+    description:
+      'Vrai pour un jeune France Travail non accompagné : connect peut revérifier son statut auprès de France Travail, puis appeler PUT /auth/users/:idAuthentification/dispositif. La fréquence des vérifications est gérée par connect.'
+  })
+  doitVerifierStatutFT: boolean
+}
+
 export class ChatSecretsQueryModel {
   @ApiProperty()
   token: string
@@ -70,4 +78,11 @@ export function queryModelFromUtilisateur(
     type: utilisateur.type,
     roles: utilisateur.roles
   }
+}
+
+export function queryModelAvecStatutFT(
+  utilisateur: Authentification.Utilisateur,
+  doitVerifierStatutFT: boolean
+): UtilisateurAvecStatutFTQueryModel {
+  return { ...queryModelFromUtilisateur(utilisateur), doitVerifierStatutFT }
 }
