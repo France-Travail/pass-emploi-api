@@ -73,6 +73,13 @@ export namespace Fichier {
         fichierACreer.fichier.mimeType
       )
 
+      const NOM_LONGUEUR_MAX = 255
+      const CARACTERES_INTERDITS_DANS_LE_NOM = /[<>"\p{Cc}]/u
+      const nomValide =
+        fichierACreer.fichier.name.length > 0 &&
+        fichierACreer.fichier.name.length <= NOM_LONGUEUR_MAX &&
+        !CARACTERES_INTERDITS_DANS_LE_NOM.test(fichierACreer.fichier.name)
+
       if (tailleDuFichierTropGrande) {
         return failure(
           new MauvaiseCommandeError(
@@ -84,6 +91,14 @@ export namespace Fichier {
         return failure(
           new MauvaiseCommandeError(
             `Types acceptés : ${Object.keys(TYPES_AUTORISES).join(', ')}`
+          )
+        )
+      }
+
+      if (!nomValide) {
+        return failure(
+          new MauvaiseCommandeError(
+            `Nom du fichier invalide : 1 à ${NOM_LONGUEUR_MAX} caractères, sans chevron, guillemet ni caractère de contrôle`
           )
         )
       }

@@ -87,6 +87,67 @@ describe('Fichier', () => {
       )
     })
 
+    describe('nom du fichier', () => {
+      const messageNomInvalide =
+        'Nom du fichier invalide : 1 à 255 caractères, sans chevron, guillemet ni caractère de contrôle'
+
+      it('accepte un nom avec accents, espaces, apostrophes et parenthèses', () => {
+        // Given
+        const nom = "Rapport d’activité (version 2) - l'été.pdf"
+        const fichierACreer = unFichierACreer()
+        fichierACreer.fichier.name = nom
+
+        // When
+        const result = fichierFactory.creer(fichierACreer)
+
+        // Then
+        expect(result).to.deep.equal(
+          success(unFichier({ nom, mimeType: 'image/jpeg' }))
+        )
+      })
+
+      it('accepte un nom de 255 caractères', () => {
+        // Given
+        const nom = 'a'.repeat(255)
+        const fichierACreer = unFichierACreer()
+        fichierACreer.fichier.name = nom
+
+        // When
+        const result = fichierFactory.creer(fichierACreer)
+
+        // Then
+        expect(result).to.deep.equal(
+          success(unFichier({ nom, mimeType: 'image/jpeg' }))
+        )
+      })
+
+      const nomsInvalides = {
+        'avec un chevron ouvrant': '<iframe srcdoc="x">rapport.pdf',
+        'avec un chevron fermant': 'rapport>.pdf',
+        'avec un guillemet': 'rapport".pdf',
+        'avec un retour à la ligne': 'rapport\n.pdf',
+        'avec un caractère nul': 'rapport\u0000.pdf',
+        'avec un caractère de contrôle C1': 'rapport\u0085.pdf',
+        vide: '',
+        'de 256 caractères': 'a'.repeat(256)
+      }
+      Object.entries(nomsInvalides).forEach(([cas, nom]) => {
+        it(`retourne une failure pour un nom ${cas}`, () => {
+          // Given
+          const fichierACreer = unFichierACreer()
+          fichierACreer.fichier.name = nom
+
+          // When
+          const result = fichierFactory.creer(fichierACreer)
+
+          // Then
+          expect(result).to.deep.equal(
+            failure(new MauvaiseCommandeError(messageNomInvalide))
+          )
+        })
+      })
+    })
+
     it('retourne une failure quand le type du fichier est invalide', () => {
       // When
       const fichierACreer = unFichierACreer()
