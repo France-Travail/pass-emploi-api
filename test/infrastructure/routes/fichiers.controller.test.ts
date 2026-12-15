@@ -149,6 +149,19 @@ describe('FichiersController', () => {
         .expect(HttpStatus.BAD_REQUEST)
     })
 
+    it('renvoie une erreur 400 quand le nom est envoyé plusieurs fois', async () => {
+      // When
+      await request(app.getHttpServer())
+        .post('/fichiers')
+        .field('jeunesIds', '1')
+        .field('nom', 'image.jpg')
+        .field('nom', 'autre.jpg')
+        .attach('fichier', 'test/fixtures/image.jpg')
+        .set('authorization', unHeaderAuthorization())
+        // Then
+        .expect(HttpStatus.BAD_REQUEST)
+    })
+
     ensureUserAuthenticationFailsIfInvalid('post', '/fichiers')
   })
 

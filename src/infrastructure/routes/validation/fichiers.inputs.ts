@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger'
-import { IsArray, IsOptional, ValidateIf } from 'class-validator'
+import { IsArray, IsOptional, IsString, ValidateIf } from 'class-validator'
 import { Transform } from 'class-transformer'
 import { transformStringToArray } from './utils/transformers'
 
@@ -21,6 +21,7 @@ export class TeleverserFichierPayload {
 
   @ApiPropertyOptional()
   @IsOptional()
+  @IsString()
   nom?: string
 
   @ApiPropertyOptional()
