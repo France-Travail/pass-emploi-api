@@ -74,7 +74,8 @@ export namespace Fichier {
       )
 
       const NOM_LONGUEUR_MAX = 255
-      const CARACTERES_INTERDITS_DANS_LE_NOM = /[<>"\p{Cc}]/u
+      const CARACTERES_INTERDITS_DANS_LE_NOM =
+        /[<>"\p{Cc}\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/u
       const nomValide =
         fichierACreer.fichier.name.length > 0 &&
         fichierACreer.fichier.name.length <= NOM_LONGUEUR_MAX &&
@@ -98,7 +99,7 @@ export namespace Fichier {
       if (!nomValide) {
         return failure(
           new MauvaiseCommandeError(
-            `Nom du fichier invalide : 1 à ${NOM_LONGUEUR_MAX} caractères, sans chevron, guillemet ni caractère de contrôle`
+            `Nom du fichier invalide : 1 à ${NOM_LONGUEUR_MAX} caractères, sans chevron, guillemet, caractère de contrôle ni de direction d’écriture`
           )
         )
       }

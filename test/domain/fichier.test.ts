@@ -89,7 +89,7 @@ describe('Fichier', () => {
 
     describe('nom du fichier', () => {
       const messageNomInvalide =
-        'Nom du fichier invalide : 1 à 255 caractères, sans chevron, guillemet ni caractère de contrôle'
+        'Nom du fichier invalide : 1 à 255 caractères, sans chevron, guillemet, caractère de contrôle ni de direction d’écriture'
 
       it('accepte un nom avec accents, espaces, apostrophes et parenthèses', () => {
         // Given
@@ -121,6 +121,21 @@ describe('Fichier', () => {
         )
       })
 
+      it('accepte un nom avec un emoji composé', () => {
+        // Given
+        const nom = 'photo 👩‍💻.png'
+        const fichierACreer = unFichierACreer()
+        fichierACreer.fichier.name = nom
+
+        // When
+        const result = fichierFactory.creer(fichierACreer)
+
+        // Then
+        expect(result).to.deep.equal(
+          success(unFichier({ nom, mimeType: 'image/jpeg' }))
+        )
+      })
+
       const nomsInvalides = {
         'avec un chevron ouvrant': '<iframe srcdoc="x">rapport.pdf',
         'avec un chevron fermant': 'rapport>.pdf',
@@ -128,6 +143,7 @@ describe('Fichier', () => {
         'avec un retour à la ligne': 'rapport\n.pdf',
         'avec un caractère nul': 'rapport\u0000.pdf',
         'avec un caractère de contrôle C1': 'rapport\u0085.pdf',
+        'avec un caractère d’inversion de direction': 'facture\u202Efdp.exe',
         vide: '',
         'de 256 caractères': 'a'.repeat(256)
       }
