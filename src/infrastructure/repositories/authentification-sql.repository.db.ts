@@ -1,5 +1,6 @@
 import { isAxiosError } from 'axios'
 import {
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -306,7 +307,10 @@ export class AuthentificationSqlOidcRepository
 
       return success(accesConseiller)
     } catch (e) {
-      if (e instanceof UnauthorizedException) {
+      if (
+        e instanceof UnauthorizedException ||
+        e instanceof ForbiddenException
+      ) {
         return failure(new ConseillerInactifError())
       }
       throw e

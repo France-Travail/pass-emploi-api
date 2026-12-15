@@ -1,4 +1,5 @@
 import {
+  ForbiddenException,
   Inject,
   Injectable,
   Logger,
@@ -123,6 +124,10 @@ export namespace ConseillerMilo {
           await this.conseillerMiloRepository.save(conseillerModifie)
         }
       } catch (e) {
+        if (e instanceof ForbiddenException) {
+          await this.conseillerMiloRepository.save(conseillerModifie)
+          return
+        }
         this.logger.error(
           buildError(
             `La récupération de la structure Milo du conseiller ${idConseiller} a échoué`,
