@@ -4,6 +4,7 @@ import {
   SupprimerFichierCommandHandler
 } from 'src/application/commands/supprimer-fichier.command.handler'
 import { TelechargerFichierQueryHandler } from 'src/application/queries/telecharger-fichier.query.handler'
+import { Fichier } from 'src/domain/fichier'
 import {
   DroitsInsuffisants,
   MauvaiseCommandeError,
@@ -190,6 +191,23 @@ describe('FichiersController', () => {
         // Then
         .expect(HttpStatus.BAD_REQUEST)
       expect(televerserFichierCommandHandler.execute).not.to.have.been.called()
+    })
+
+    it('renvoie une erreur 413 quand le fichier dépasse la taille maximale', async () => {
+      // Given
+      const fichierTropGros = Buffer.alloc(Fichier.TAILLE_MAX_EN_BYTES + 1)
+
+      // When
+      await request(app.getHttpServer())
+        .post('/fichiers')
+        .field({ jeunesIds: '1' })
+        .attach('fichier', fichierTropGros, {
+          filename: 'trop-gros.pdf',
+          contentType: 'application/pdf'
+        })
+        .set('authorization', unHeaderAuthorization())
+        // Then
+        .expect(HttpStatus.PAYLOAD_TOO_LARGE)
     })
 
     const idsMessageInvalides = ['a/b', '', 'id message', '..', 'a'.repeat(65)]
