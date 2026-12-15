@@ -10,6 +10,7 @@ import {
   Post,
   Redirect,
   UploadedFile,
+  UseFilters,
   UseInterceptors
 } from '@nestjs/common'
 import { HttpStatus } from '@nestjs/common/enums/http-status.enum'
@@ -27,6 +28,7 @@ import { Fichier } from '../../domain/fichier'
 import { Utilisateur } from '../decorators/authenticated.decorator'
 import { OidcQueryToken } from '../decorators/skip-oidc-auth.decorator'
 import { CustomSwaggerApiOAuth2 } from '../decorators/swagger.decorator'
+import { FichierTropGrosFilter } from '../filters/fichier-trop-gros.filter'
 import { handleResult } from './result.handler'
 import { TeleverserFichierPayload } from './validation/fichiers.inputs'
 
@@ -61,6 +63,7 @@ export class FilesController {
 
   @Post()
   @ApiConsumes('multipart/form-data')
+  @UseFilters(FichierTropGrosFilter)
   @UseInterceptors(
     FileInterceptor('fichier', {
       defParamCharset: 'utf-8',

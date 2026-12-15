@@ -27,6 +27,7 @@ export const FichierRepositoryToken = 'FichierRepositoryToken'
 export namespace Fichier {
   export const TAILLE_MAX_EN_MO = 5
   export const TAILLE_MAX_EN_BYTES = TAILLE_MAX_EN_MO * 1048576
+  export const MESSAGE_TAILLE_TROP_GRANDE = `Taille du fichier supérieure à ${TAILLE_MAX_EN_MO} Mo`
 
   export interface ACreer {
     fichier: {
@@ -84,11 +85,7 @@ export namespace Fichier {
       const nomValide = nom.length > 0 && nom.length <= NOM_LONGUEUR_MAX
 
       if (tailleDuFichierTropGrande) {
-        return failure(
-          new MauvaiseCommandeError(
-            `Taille du fichier supérieure à ${TAILLE_MAX_EN_MO} Mo`
-          )
-        )
+        return failure(new MauvaiseCommandeError(MESSAGE_TAILLE_TROP_GRANDE))
       }
       if (!typeDuFichierAccepte) {
         return failure(

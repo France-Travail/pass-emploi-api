@@ -193,7 +193,7 @@ describe('FichiersController', () => {
       expect(televerserFichierCommandHandler.execute).not.to.have.been.called()
     })
 
-    it('renvoie une erreur 413 quand le fichier dépasse la taille maximale', async () => {
+    it('renvoie une erreur 400 au message inchangé quand le fichier dépasse la taille maximale', async () => {
       // Given
       const fichierTropGros = Buffer.alloc(Fichier.TAILLE_MAX_EN_BYTES + 1)
 
@@ -207,7 +207,11 @@ describe('FichiersController', () => {
         })
         .set('authorization', unHeaderAuthorization())
         // Then
-        .expect(HttpStatus.PAYLOAD_TOO_LARGE)
+        .expect(HttpStatus.BAD_REQUEST)
+        .expect({
+          code: MauvaiseCommandeError.CODE,
+          message: 'Taille du fichier supérieure à 5 Mo'
+        })
     })
 
     const idsMessageInvalides = ['a/b', '', 'id message', '..', 'a'.repeat(65)]
