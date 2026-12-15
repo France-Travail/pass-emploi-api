@@ -182,6 +182,7 @@ describe('TeleverserFichierCommandHandler', () => {
             command,
             utilisateur
           )
+          await new Promise(resolve => setImmediate(resolve))
         })
 
         it('televerse le fichier sans jeune ou liste de diffusion', async () => {
