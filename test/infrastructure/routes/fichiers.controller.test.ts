@@ -118,6 +118,35 @@ describe('FichiersController', () => {
         .expect({ id: idFichier, nom: 'image.jpg' })
     })
 
+    it('utilise le nom d’origine du fichier décodé en utf-8 quand aucun nom n’est fourni', async () => {
+      // Given
+      const utilisateur = unUtilisateurDecode()
+      const image = uneImage()
+      const command: TeleverserFichierCommand = {
+        fichier: {
+          buffer: image.buffer,
+          mimeType: image.mimetype,
+          name: 'Été’.jpg',
+          size: image.size
+        },
+        jeunesIds: ['1'],
+        listesDeDiffusionIds: undefined,
+        idMessage: undefined
+      }
+      televerserFichierCommandHandler.execute
+        .withArgs(command, utilisateur)
+        .resolves(success({ id: 'id-fichier', nom: 'Été’.jpg' }))
+
+      // When
+      await request(app.getHttpServer())
+        .post('/fichiers')
+        .field({ jeunesIds: '1' })
+        .attach('fichier', 'test/fixtures/image.jpg', { filename: 'Été’.jpg' })
+        .set('authorization', unHeaderAuthorization())
+        // Then
+        .expect(HttpStatus.CREATED)
+    })
+
     it('renvoie une erreur 400 quand la validation du fichier echoue', async () => {
       // Given
       const utilisateur = unUtilisateurDecode()
