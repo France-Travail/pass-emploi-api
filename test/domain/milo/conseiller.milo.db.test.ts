@@ -1,7 +1,7 @@
 import { Logger, UnauthorizedException } from '@nestjs/common'
 import { StubbedType, stubInterface } from '@salesforce/ts-sinon'
 import { expect } from 'chai'
-import { createSandbox, restore, SinonStub, stub } from 'sinon'
+import { createSandbox, SinonStub } from 'sinon'
 import { ErreurHttp } from '../../../src/building-blocks/types/domain-error'
 import { failure, success } from '../../../src/building-blocks/types/result'
 import { Conseiller } from '../../../src/domain/milo/conseiller'
@@ -55,13 +55,15 @@ describe('Conseiller.Milo', () => {
       })
 
       describe("cas d'erreur", () => {
+        const sandboxLogger = createSandbox()
+
         afterEach(() => {
-          restore()
+          sandboxLogger.restore()
         })
 
         it("log et remonte à l'APM lorsque c'est une UnauthorizedException", async () => {
           // Given
-          const logError = stub(Logger.prototype, 'error')
+          const logError = sandboxLogger.stub(Logger.prototype, 'error')
           const captureError = getAPMInstance().captureError as SinonStub
           captureError.resetHistory()
           await ConseillerSqlModel.create(
