@@ -1,7 +1,7 @@
-import { UnauthorizedException } from '@nestjs/common'
+import { Logger, UnauthorizedException } from '@nestjs/common'
 import { StubbedType, stubInterface } from '@salesforce/ts-sinon'
 import { expect } from 'chai'
-import { createSandbox } from 'sinon'
+import { createSandbox, SinonStub } from 'sinon'
 import { ErreurHttp } from '../../../src/building-blocks/types/domain-error'
 import { failure, success } from '../../../src/building-blocks/types/result'
 import { Conseiller } from '../../../src/domain/milo/conseiller'
@@ -16,6 +16,7 @@ import { uneStructureConseillerMiloDto } from '../../fixtures/milo-dto.fixture'
 import { unConseillerDto } from '../../fixtures/sql-models/conseiller.sql-model'
 import { StubbedClass, stubClass } from '../../utils'
 import { getDatabase } from '../../utils/database-for-testing'
+import { getAPMInstance } from '../../../src/infrastructure/monitoring/apm.init'
 import { AgenceSqlModel } from '../../../src/infrastructure/sequelize/models/agence.sql-model'
 import { RegionSqlModel } from '../../../src/infrastructure/sequelize/models/region.sql-model'
 import { uneRegionDto } from '../../fixtures/sql-models/region.sql-model'
@@ -54,6 +55,43 @@ describe('Conseiller.Milo', () => {
       })
 
       describe("cas d'erreur", () => {
+        const sandboxLogger = createSandbox()
+
+        afterEach(() => {
+          sandboxLogger.restore()
+        })
+
+        it("log et remonte à l'APM lorsque c'est une UnauthorizedException", async () => {
+          // Given
+          const logError = sandboxLogger.stub(Logger.prototype, 'error')
+          const captureError = getAPMInstance().captureError as SinonStub
+          captureError.resetHistory()
+          await ConseillerSqlModel.create(
+            unConseillerDto({
+              id: idConseiller,
+              structure: Core.Structure.MILO
+            })
+          )
+          const erreur = new UnauthorizedException({
+            statusCode: 401,
+            code: 'Unauthorized',
+            message: 'token_milo_expired'
+          })
+          oidcClient.exchangeToken.withArgs(token).rejects(erreur)
+
+          // When
+          const promesse =
+            conseillerMiloService.recupererEtMettreAJourStructure(
+              idConseiller,
+              token
+            )
+
+          // Then
+          await expect(promesse).to.be.rejectedWith(UnauthorizedException)
+          expect(logError).to.have.been.calledOnce()
+          expect(captureError).to.have.been.calledOnceWithExactly(erreur)
+        })
+
         it("throw l'erreur lorsque c'est une UnauthorizedException", async () => {
           // Given
           await ConseillerSqlModel.create(

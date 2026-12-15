@@ -1,4 +1,5 @@
 import {
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -13,6 +14,17 @@ import { ExternalApiLoggerService } from '../../utils/external-api-logger.servic
 import { ConseillerSqlModel } from '../sequelize/models/conseiller.sql-model'
 import { JeuneSqlModel } from '../sequelize/models/jeune.sql-model'
 import { ExternalApiClient } from './external-api-client'
+
+// Contrat avec pass-emploi-connect : compte conseiller test, sans IdP partenaire.
+// Un 401 ferait déconnecter le web, alors qu'aucune reconnexion ne fournira de token partenaire.
+const ERREUR_COMPTE_SANS_IDP_PARTENAIRE = 'compte_sans_idp_partenaire'
+
+function estUnRefusPourCompteSansIdpPartenaire(e: unknown): boolean {
+  return (
+    isAxiosError(e) &&
+    e.response?.data?.error_description === ERREUR_COMPTE_SANS_IDP_PARTENAIRE
+  )
+}
 
 @Injectable()
 export class OidcClient extends ExternalApiClient {
@@ -58,6 +70,14 @@ export class OidcClient extends ExternalApiClient {
       ).data
       return result.access_token
     } catch (e) {
+      if (estUnRefusPourCompteSansIdpPartenaire(e)) {
+        throw new ForbiddenException({
+          statusCode: 403,
+          code: 'Forbidden',
+          message: ERREUR_COMPTE_SANS_IDP_PARTENAIRE
+        })
+      }
+
       let message
       if (e.code === 'ECONNABORTED' || e.status >= '500') {
         message = 'token_exchange_error'
