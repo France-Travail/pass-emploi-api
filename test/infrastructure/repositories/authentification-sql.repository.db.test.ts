@@ -1,4 +1,8 @@
-import { UnauthorizedException } from '@nestjs/common'
+import {
+  BadRequestException,
+  ForbiddenException,
+  UnauthorizedException
+} from '@nestjs/common'
 import {
   ConseillerInactifError,
   NonTrouveError
@@ -673,6 +677,58 @@ describe('AuthentificationSqlRepository', () => {
       expect(
         (resultAccesPartenaireConseiller as Failure).error
       ).to.be.an.instanceOf(ConseillerInactifError)
+    })
+
+    it('échoue si le conseiller n’a pas de compte chez le partenaire', async () => {
+      // Given
+      await ConseillerSqlModel.creer(
+        unConseillerDto({
+          id: 'id-conseiller',
+          idAuthentification: 'id-authentification-conseiller'
+        })
+      )
+      oidcClient.exchangeToken.throws(
+        new ForbiddenException({
+          statusCode: 403,
+          code: 'Forbidden',
+          message: 'compte_sans_idp_partenaire'
+        })
+      )
+
+      // When
+      const resultAccesPartenaireConseiller =
+        await repository.seFairePasserPourUnConseiller(
+          'id-conseiller',
+          'bearer',
+          Profil.Structure.MILO
+        )
+
+      // Then
+      expect(isFailure(resultAccesPartenaireConseiller)).to.equal(true)
+      expect(
+        (resultAccesPartenaireConseiller as Failure).error
+      ).to.be.an.instanceOf(ConseillerInactifError)
+    })
+
+    it('relance les autres erreurs', async () => {
+      // Given
+      await ConseillerSqlModel.creer(
+        unConseillerDto({
+          id: 'id-conseiller',
+          idAuthentification: 'id-authentification-conseiller'
+        })
+      )
+      oidcClient.exchangeToken.throws(new BadRequestException())
+
+      // When
+      const promesse = repository.seFairePasserPourUnConseiller(
+        'id-conseiller',
+        'bearer',
+        Profil.Structure.MILO
+      )
+
+      // Then
+      await expect(promesse).to.be.rejectedWith(BadRequestException)
     })
   })
 })
