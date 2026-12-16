@@ -5,7 +5,7 @@ import {
   NotFoundException,
   UnauthorizedException
 } from '@nestjs/common'
-import { Op } from 'sequelize'
+import { Op, QueryTypes } from 'sequelize'
 import {
   ConseillerInactifError,
   NonTrouveError
@@ -153,6 +153,44 @@ export class AuthentificationSqlOidcRepository
     }
 
     return undefined
+  }
+
+  async getJeuneMiloByIdAuthentificationPrecedent(
+    idAuthentificationPrecedent: string
+  ): Promise<Authentification.Utilisateur | undefined> {
+    const jeuneSqlModel = await JeuneSqlModel.findOne({
+      where: {
+        idAuthentificationPrecedent,
+        structure: Profil.Structure.MILO
+      }
+    })
+
+    if (jeuneSqlModel) {
+      return fromJeuneSqlToUtilisateur(jeuneSqlModel)
+    }
+
+    return undefined
+  }
+
+  async remplacerIdAuthentificationJeune(
+    idJeune: string,
+    nouvelIdAuthentification: string
+  ): Promise<boolean> {
+    const [, nombreDeLignesModifiees] = await JeuneSqlModel.sequelize!.query(
+      `UPDATE jeune
+       SET id_authentification_precedent = id_authentification,
+           id_authentification = :nouvelIdAuthentification
+       WHERE id = :idJeune
+         AND id_authentification_precedent IS NULL`,
+      {
+        type: QueryTypes.UPDATE,
+        replacements: {
+          idJeune,
+          nouvelIdAuthentification
+        }
+      }
+    )
+    return nombreDeLignesModifiees === 1
   }
 
   async getJeuneByEmail(

@@ -53,6 +53,7 @@ export namespace Authentification {
   export interface Utilisateur {
     id: string
     idAuthentification?: string
+    idAuthentificationPrecedent?: string
     prenom: string
     nom: string
     profil: Profil
@@ -91,6 +92,15 @@ export namespace Authentification {
     ): Promise<Utilisateur | undefined>
 
     getJeuneById(id: string): Promise<Utilisateur | undefined>
+
+    getJeuneMiloByIdAuthentificationPrecedent(
+      idAuthentificationPrecedent: string
+    ): Promise<Utilisateur | undefined>
+
+    remplacerIdAuthentificationJeune(
+      idJeune: string,
+      nouvelIdAuthentification: string
+    ): Promise<boolean>
 
     getJeuneByEmail(
       email: string,

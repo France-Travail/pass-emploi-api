@@ -582,6 +582,113 @@ describe('AuthentificationSqlRepository', () => {
     })
   })
 
+  describe('remplacerIdAuthentificationJeune', () => {
+    it("range l'ancien identifiant dans id_authentification_precedent", async () => {
+      // Given
+      const conseiller = unConseillerDto()
+      const jeune = unJeuneDto({
+        idConseiller: conseiller.id,
+        idAuthentification: 'sub-france-travail'
+      })
+      await ConseillerSqlModel.create(conseiller)
+      await JeuneSqlModel.create(jeune)
+
+      // When
+      const remplace = await repository.remplacerIdAuthentificationJeune(
+        jeune.id,
+        'sub-milo'
+      )
+
+      // Then
+      expect(remplace).to.be.true()
+      const jeuneTrouve = await JeuneSqlModel.findByPk(jeune.id)
+      expect(jeuneTrouve?.idAuthentification).to.equal('sub-milo')
+      expect(jeuneTrouve?.idAuthentificationPrecedent).to.equal(
+        'sub-france-travail'
+      )
+    })
+  })
+
+  describe('remplacerIdAuthentificationJeune quand le jeune a déjà été rattaché', () => {
+    it("ne modifie rien et conserve l'identifiant France Travail", async () => {
+      // Given
+      const conseiller = unConseillerDto()
+      const jeune = unJeuneDto({
+        idConseiller: conseiller.id,
+        idAuthentification: 'sub-france-travail'
+      })
+      await ConseillerSqlModel.create(conseiller)
+      await JeuneSqlModel.create(jeune)
+      await repository.remplacerIdAuthentificationJeune(jeune.id, 'sub-milo')
+
+      // When
+      const remplace = await repository.remplacerIdAuthentificationJeune(
+        jeune.id,
+        'sub-milo-2'
+      )
+
+      // Then
+      expect(remplace).to.be.false()
+      const jeuneTrouve = await JeuneSqlModel.findByPk(jeune.id)
+      expect(jeuneTrouve?.idAuthentification).to.equal('sub-milo')
+      expect(jeuneTrouve?.idAuthentificationPrecedent).to.equal(
+        'sub-france-travail'
+      )
+    })
+  })
+
+  describe('getJeuneMiloByIdAuthentificationPrecedent', () => {
+    beforeEach(async () => {
+      const conseiller = unConseillerDto()
+      await ConseillerSqlModel.create(conseiller)
+      await JeuneSqlModel.create(
+        unJeuneDto({
+          id: 'jeune-rattache',
+          idConseiller: conseiller.id,
+          structure: Core.Structure.MILO,
+          email: 'rattache@plop.io',
+          idAuthentification: 'sub-milo',
+          idAuthentificationPrecedent: 'sub-france-travail'
+        })
+      )
+      await JeuneSqlModel.create(
+        unJeuneDto({
+          id: 'jeune-ft',
+          idConseiller: conseiller.id,
+          structure: Core.Structure.POLE_EMPLOI,
+          email: 'ft@plop.io',
+          idAuthentification: 'sub-ft-2',
+          idAuthentificationPrecedent: 'sub-ancien-ft'
+        })
+      )
+    })
+
+    it('retrouve le jeune MILO par son ancien identifiant', async () => {
+      // When
+      const utilisateur =
+        await repository.getJeuneMiloByIdAuthentificationPrecedent(
+          'sub-france-travail'
+        )
+
+      // Then
+      expect(utilisateur?.id).to.equal('jeune-rattache')
+      expect(utilisateur?.idAuthentificationPrecedent).to.equal(
+        'sub-france-travail'
+      )
+    })
+
+    it("ne retrouve pas un jeune qui n'est pas MILO", async () => {
+      // When
+      const utilisateur =
+        await repository.getJeuneMiloByIdAuthentificationPrecedent(
+          'sub-ancien-ft'
+        )
+
+      // Then
+      expect(utilisateur).to.be.undefined()
+    })
+  })
+
   describe('recupererAccesPartenaire', () => {
     it('récupère le token pour appeler l’API partenaire', async () => {
       // Given

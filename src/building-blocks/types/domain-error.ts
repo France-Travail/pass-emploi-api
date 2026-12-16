@@ -4,6 +4,7 @@ export enum NonTraitableReason {
   EMAIL_BENEFICIAIRE_INTROUVABLE = 'EMAIL_BENEFICIAIRE_INTROUVABLE',
   UTILISATEUR_INEXISTANT = 'UTILISATEUR_INEXISTANT',
   UTILISATEUR_DEJA_MILO = 'UTILISATEUR_DEJA_MILO',
+  UTILISATEUR_RATTACHE_MILO = 'UTILISATEUR_RATTACHE_MILO',
   UTILISATEUR_DEJA_PE = 'UTILISATEUR_DEJA_PE',
   UTILISATEUR_DEJA_PE_BRSA = 'UTILISATEUR_DEJA_PE_BRSA',
   UTILISATEUR_DEJA_PE_AIJ = 'UTILISATEUR_DEJA_PE_AIJ',
@@ -201,6 +202,32 @@ export class EmailExisteDejaMiloError implements DomainError {
     this.message = emailConseiller
       ? `Le compte associé à cette adresse email ${emailJeune} est déjà présent dans le portefeuille du conseiller ${emailConseiller}. Veuillez contacter ce conseiller.`
       : `Le compte associé à cette adresse email ${emailJeune} est déjà présent dans le portefeuille d'un autre conseiller.`
+  }
+}
+
+export class EmailDejaUtiliseError implements DomainError {
+  static CODE = 'EMAIL_DEJA_UTILISE'
+  readonly code: string = EmailDejaUtiliseError.CODE
+  readonly message: string
+
+  constructor() {
+    this.message =
+      "Cette adresse e-mail est déjà utilisée par un autre compte. Vérifiez l'adresse avec le jeune."
+  }
+}
+
+export class JeuneSansConseillerARattacherError implements DomainError {
+  static CODE = 'JEUNE_SANS_CONSEILLER_A_RATTACHER'
+  readonly code: string = JeuneSansConseillerARattacherError.CODE
+  readonly message: string
+  readonly prenom: string
+  readonly nom: string
+
+  constructor(prenom: string, nom: string) {
+    this.message =
+      "Ce jeune utilise déjà l'application sans conseiller. Confirmer le rattachement lui associera son compte."
+    this.prenom = prenom
+    this.nom = nom
   }
 }
 
