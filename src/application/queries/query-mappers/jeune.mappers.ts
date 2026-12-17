@@ -34,13 +34,15 @@ export function fromSqlToDetailJeuneQueryModel(
       ? DateService.fromJSDateToISOString(jeuneSqlModel.dateDerniereActivite)
       : undefined,
     isReaffectationTemporaire: Boolean(jeuneSqlModel.idConseillerInitial),
-    conseiller: {
-      id: jeuneSqlModel.idConseiller!,
-      email: jeuneSqlModel.conseiller!.email ?? undefined,
-      prenom: jeuneSqlModel.conseiller!.prenom,
-      nom: jeuneSqlModel.conseiller!.nom,
-      depuis: depuis.toISOString()
-    },
+    conseiller: jeuneSqlModel.conseiller
+      ? {
+          id: jeuneSqlModel.conseiller.id,
+          email: jeuneSqlModel.conseiller.email ?? undefined,
+          prenom: jeuneSqlModel.conseiller.prenom,
+          nom: jeuneSqlModel.conseiller.nom,
+          depuis: depuis.toISOString()
+        }
+      : undefined,
     situations: jeuneSqlModel.situations?.situations,
     structureMilo: jeuneSqlModel.idStructureMilo
       ? { id: jeuneSqlModel.idStructureMilo }
