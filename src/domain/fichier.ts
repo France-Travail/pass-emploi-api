@@ -73,6 +73,15 @@ export namespace Fichier {
         fichierACreer.fichier.mimeType
       )
 
+      const NOM_LONGUEUR_MAX = 255
+      const CARACTERES_INTERDITS_DANS_LE_NOM =
+        /[<>"\\\p{Cc}\u061C\u200E\u200F\u202A-\u202E\u2066-\u2069]/gu
+      const nom = fichierACreer.fichier.name.replace(
+        CARACTERES_INTERDITS_DANS_LE_NOM,
+        '_'
+      )
+      const nomValide = nom.length > 0 && nom.length <= NOM_LONGUEUR_MAX
+
       if (tailleDuFichierTropGrande) {
         return failure(
           new MauvaiseCommandeError(
@@ -88,11 +97,19 @@ export namespace Fichier {
         )
       }
 
+      if (!nomValide) {
+        return failure(
+          new MauvaiseCommandeError(
+            `Nom du fichier invalide : 1 à ${NOM_LONGUEUR_MAX} caractères`
+          )
+        )
+      }
+
       const fichier: Fichier = {
         id: this.idService.uuid(),
         buffer: fichierACreer.fichier.buffer,
         mimeType: fichierACreer.fichier.mimeType,
-        nom: fichierACreer.fichier.name,
+        nom,
         idsJeunes: fichierACreer.jeunesIds,
         dateCreation: this.dateService.nowJs(),
         idCreateur: fichierACreer.createur.id,

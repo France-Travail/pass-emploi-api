@@ -20,6 +20,10 @@ Depuis un worktree, `yarn test:local:db` échoue : les conteneurs de test (`pgte
 `redistestdb`) appartiennent au checkout principal. Les lancer depuis celui-ci, puis
 `TZ=UTC ENVIRONMENT=test DATABASE_URL=postgresql://test:test@localhost:56432/test REDIS_URL=redis://localhost:6767 yarn mocha 'test/**/*.db.test.ts' --exit --timeout 10000`
 
+Le hook `pre-push` (`.husky/`) lance `yarn lint:cache` puis `yarn tsc --noEmit` : un worktree sans
+`node_modules` ne peut pas pousser. Faire `yarn install`, ou un lien symbolique `node_modules`
+vers le checkout principal le temps du push, sans `--no-verify`.
+
 Pas de scan sécurité local : il ne tourne qu'en CI (`security-checks.yml`). Sonar : voir `CONTEXTE-TRANSVERSE.md`.
 
 ---

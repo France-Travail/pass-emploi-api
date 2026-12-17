@@ -25,7 +25,7 @@ import {
   unUtilisateurDecode
 } from '../../fixtures/authentification.fixture'
 import { uneImage, unFichierMetadata } from '../../fixtures/fichier.fixture'
-import { StubbedClass } from '../../utils'
+import { expect, StubbedClass } from '../../utils'
 import { ensureUserAuthenticationFailsIfInvalid } from '../../utils/ensure-user-authentication-fails-if-invalid'
 import { getApplicationWithStubbedDependencies } from '../../utils/module-for-testing'
 
@@ -118,6 +118,35 @@ describe('FichiersController', () => {
         .expect({ id: idFichier, nom: 'image.jpg' })
     })
 
+    it('utilise le nom d’origine du fichier décodé en utf-8 quand aucun nom n’est fourni', async () => {
+      // Given
+      const utilisateur = unUtilisateurDecode()
+      const image = uneImage()
+      const command: TeleverserFichierCommand = {
+        fichier: {
+          buffer: image.buffer,
+          mimeType: image.mimetype,
+          name: 'Été’.jpg',
+          size: image.size
+        },
+        jeunesIds: ['1'],
+        listesDeDiffusionIds: undefined,
+        idMessage: undefined
+      }
+      televerserFichierCommandHandler.execute
+        .withArgs(command, utilisateur)
+        .resolves(success({ id: 'id-fichier', nom: 'Été’.jpg' }))
+
+      // When
+      await request(app.getHttpServer())
+        .post('/fichiers')
+        .field({ jeunesIds: '1' })
+        .attach('fichier', 'test/fixtures/image.jpg', { filename: 'Été’.jpg' })
+        .set('authorization', unHeaderAuthorization())
+        // Then
+        .expect(HttpStatus.CREATED)
+    })
+
     it('renvoie une erreur 400 quand la validation du fichier echoue', async () => {
       // Given
       const utilisateur = unUtilisateurDecode()
@@ -147,6 +176,20 @@ describe('FichiersController', () => {
         .set('authorization', unHeaderAuthorization())
         // Then
         .expect(HttpStatus.BAD_REQUEST)
+    })
+
+    it('renvoie une erreur 400 quand le nom est envoyé plusieurs fois', async () => {
+      // When
+      await request(app.getHttpServer())
+        .post('/fichiers')
+        .field('jeunesIds', '1')
+        .field('nom', 'image.jpg')
+        .field('nom', 'autre.jpg')
+        .attach('fichier', 'test/fixtures/image.jpg')
+        .set('authorization', unHeaderAuthorization())
+        // Then
+        .expect(HttpStatus.BAD_REQUEST)
+      expect(televerserFichierCommandHandler.execute).not.to.have.been.called()
     })
 
     ensureUserAuthenticationFailsIfInvalid('post', '/fichiers')

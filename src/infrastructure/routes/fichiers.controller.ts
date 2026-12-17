@@ -60,7 +60,7 @@ export class FilesController {
 
   @Post()
   @ApiConsumes('multipart/form-data')
-  @UseInterceptors(FileInterceptor('fichier'))
+  @UseInterceptors(FileInterceptor('fichier', { defParamCharset: 'utf-8' }))
   async postFichier(
     @UploadedFile() fichier: Express.Multer.File,
     @Body() payload: TeleverserFichierPayload,
