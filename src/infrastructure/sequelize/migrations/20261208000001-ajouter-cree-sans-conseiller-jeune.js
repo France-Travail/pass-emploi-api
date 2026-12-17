@@ -9,15 +9,17 @@ module.exports = {
         { type: Sequelize.BOOLEAN, allowNull: false, defaultValue: false },
         { transaction }
       )
-      // Rattrapage : un jeune créé au login FT Connect sans conseiller a sa
-      // première connexion à l'instant de sa création ; un jeune créé par un
-      // conseiller se connecte plus tard. La reprise en accompagnement ne
-      // touche à aucune des deux dates.
       await queryInterface.sequelize.query(
         `UPDATE jeune
          SET cree_sans_conseiller = true
          WHERE structure = 'FRANCE_TRAVAIL'
-           AND date_premiere_connexion = date_creation`,
+           AND (
+             dispositif IN ('DEMANDEUR_D_EMPLOI', 'ESPACE_CANDIDAT')
+             OR (
+               date_premiere_connexion >= date_creation
+               AND date_premiere_connexion - date_creation < interval '1 second'
+             )
+           )`,
         { transaction }
       )
     })
