@@ -186,6 +186,8 @@ export namespace RendezVous {
 
     getAllAVenir(): Promise<RendezVous[]>
 
+    getAllAVenirDuJeune(idJeune: string): Promise<RendezVous[]>
+
     getAndIncrementRendezVousIcsSequence(
       idRendezVous: string
     ): Promise<number | undefined>
@@ -223,6 +225,26 @@ export namespace RendezVous {
       Boolean(type) &&
       TYPES_ANIMATIONS_COLLECTIVES.includes(type as CodeTypeRendezVous)
     )
+  }
+
+  export function doitEtreSupprimeSansLeJeune(
+    rendezVous: RendezVous,
+    idJeune: string
+  ): boolean {
+    return (
+      !estUnTypeAnimationCollective(rendezVous.type) &&
+      rendezVous.jeunes.every(jeune => jeune.id === idJeune)
+    )
+  }
+
+  export function sansLeJeune(
+    rendezVous: RendezVous,
+    idJeune: string
+  ): RendezVous {
+    return {
+      ...rendezVous,
+      jeunes: rendezVous.jeunes.filter(jeune => jeune.id !== idJeune)
+    }
   }
 
   function verifierAgenceJeunes(

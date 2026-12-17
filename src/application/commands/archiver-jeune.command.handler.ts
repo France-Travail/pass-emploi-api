@@ -25,6 +25,15 @@ import {
 } from '../../building-blocks/types/domain-error'
 import { Jeune, JeuneRepositoryToken } from '../../domain/jeune/jeune'
 import { Mail, MailServiceToken } from '../../domain/mail'
+import { Conseiller } from '../../domain/milo/conseiller'
+import {
+  PlanificateurService,
+  supprimerLesRappelsDeRendezVous
+} from '../../domain/planificateur'
+import {
+  RendezVous,
+  RendezVousRepositoryToken
+} from '../../domain/rendez-vous/rendez-vous'
 import { DateService } from '../../utils/date-service'
 import { rootLogger, toEcsError } from '../../utils/logger.module'
 import { ConseillerAuthorizer } from '../authorizers/conseiller-authorizer'
@@ -57,7 +66,11 @@ export class ArchiverJeuneCommandHandler extends CommandHandler<
     private conseillerAuthorizer: ConseillerAuthorizer,
     private dateService: DateService,
     @Inject(MailServiceToken)
-    private readonly mailService: Mail.Service
+    private readonly mailService: Mail.Service,
+    @Inject(RendezVousRepositoryToken)
+    private readonly rendezVousRepository: RendezVous.Repository,
+    private readonly listeDeDiffusionService: Conseiller.ListeDeDiffusion.Service,
+    private readonly planificateurService: PlanificateurService
   ) {
     super('ArchiverJeuneCommandHandler')
   }
@@ -121,6 +134,7 @@ export class ArchiverJeuneCommandHandler extends CommandHandler<
 
     await this.jeuneRepository.rendreAutonome(Jeune.rendreAutonome(jeune))
     this.supprimerLeChat(command.idJeune)
+    await this.detacherDeLAncienConseiller(jeune)
 
     rootLogger.info(
       {
@@ -162,6 +176,33 @@ export class ArchiverJeuneCommandHandler extends CommandHandler<
     } catch (e) {
       this.logger.error(e)
       return emptySuccess()
+    }
+  }
+
+  private async detacherDeLAncienConseiller(jeune: Jeune): Promise<void> {
+    if (jeune.conseiller) {
+      await this.listeDeDiffusionService.enleverLesJeunesDuConseiller(
+        jeune.conseiller.id,
+        [jeune.id]
+      )
+    }
+
+    const rendezVousAVenir =
+      await this.rendezVousRepository.getAllAVenirDuJeune(jeune.id)
+    for (const rendezVous of rendezVousAVenir) {
+      if (RendezVous.doitEtreSupprimeSansLeJeune(rendezVous, jeune.id)) {
+        await this.rendezVousRepository.delete(rendezVous.id)
+        await supprimerLesRappelsDeRendezVous(
+          rendezVous.id,
+          this.planificateurService,
+          this.logger,
+          this.apmService
+        )
+      } else {
+        await this.rendezVousRepository.save(
+          RendezVous.sansLeJeune(rendezVous, jeune.id)
+        )
+      }
     }
   }
 
