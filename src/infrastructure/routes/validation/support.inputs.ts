@@ -443,6 +443,7 @@ export class CreerCommunicationPayload {
   @IsOptional()
   @IsString()
   @IsNotEmpty()
+  @MaxLength(255)
   ctaLabel?: string
 
   @ApiPropertyOptional({
@@ -462,6 +463,7 @@ export class CreerCommunicationPayload {
   @IsOptional()
   @IsString()
   @IsNotEmpty()
+  @MaxLength(255)
   ctaUrlAndroid?: string
 
   @ApiPropertyOptional({
@@ -471,6 +473,7 @@ export class CreerCommunicationPayload {
   @IsOptional()
   @IsString()
   @IsNotEmpty()
+  @MaxLength(255)
   ctaUrlIos?: string
 
   @ApiPropertyOptional({

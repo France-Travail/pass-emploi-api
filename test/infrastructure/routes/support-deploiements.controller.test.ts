@@ -893,6 +893,43 @@ describe('SupportDeploiementsController', () => {
         .expect(HttpStatus.BAD_REQUEST)
     })
 
+    it('renvoie 400 quand le libellé du bouton dépasse 255 caractères', async () => {
+      // When - Then
+      await request(app.getHttpServer())
+        .post('/support/communications')
+        .send({
+          ...payload,
+          ctaLabel: 'a'.repeat(256),
+          ctaUrl: 'https://tally.so/r/exemple'
+        })
+        .set({ 'X-API-KEY': 'api-key-support' })
+        .expect(HttpStatus.BAD_REQUEST)
+
+      expect(creerCommunicationCommandHandler.execute).not.to.have.been.called()
+    })
+
+    for (const champ of ['ctaUrlAndroid', 'ctaUrlIos']) {
+      it(`renvoie 400 quand ${champ} dépasse 255 caractères`, async () => {
+        // When - Then
+        await request(app.getHttpServer())
+          .post('/support/communications')
+          .send({
+            ...payload,
+            destinataire: Communication.Destinataire.JEUNE,
+            ctaLabel: 'Télécharger Parcours Emploi',
+            ctaUrlAndroid: 'https://play.google.com/store/apps/details?id=x',
+            ctaUrlIos: 'https://apps.apple.com/app/id1',
+            [champ]: 'https://exemple.fr/' + 'a'.repeat(250)
+          })
+          .set({ 'X-API-KEY': 'api-key-support' })
+          .expect(HttpStatus.BAD_REQUEST)
+
+        expect(
+          creerCommunicationCommandHandler.execute
+        ).not.to.have.been.called()
+      })
+    }
+
     it('crée une communication IN_APP sans date de fin', async () => {
       // Given
       creerCommunicationCommandHandler.execute.resolves(success({ id: 3 }))
