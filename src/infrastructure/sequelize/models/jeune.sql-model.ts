@@ -209,6 +209,12 @@ export class JeuneDto extends Model {
     type: DataType.BOOLEAN
   })
   peutVoirLeComptageDesHeures?: boolean | null
+
+  @Column({
+    field: 'cree_sans_conseiller',
+    type: DataType.BOOLEAN
+  })
+  creeSansConseiller?: boolean
 }
 
 @Table({

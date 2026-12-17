@@ -596,6 +596,92 @@ describe('JeuneSqlRepository', () => {
     })
   })
 
+  describe('creeSansConseiller', () => {
+    it('est enregistré par save et relu par get', async () => {
+      // Given
+      await jeuneSqlRepository.save(
+        unJeune({
+          id: 'jeune-venu-seul',
+          conseiller: undefined,
+          structure: Profil.Structure.FRANCE_TRAVAIL,
+          dispositif: Profil.Dispositif.ESPACE_CANDIDAT,
+          creeSansConseiller: true
+        })
+      )
+
+      // When
+      const jeune = await jeuneSqlRepository.get('jeune-venu-seul')
+
+      // Then
+      expect(jeune?.creeSansConseiller).to.be.true()
+    })
+
+    it("n'est pas effacé par un save qui ne le porte pas", async () => {
+      // Given
+      await JeuneSqlModel.creer(
+        unJeuneDto({
+          id: 'jeune-venu-seul',
+          idConseiller: undefined,
+          creeSansConseiller: true
+        })
+      )
+      const jeune = await jeuneSqlRepository.get('jeune-venu-seul')
+
+      // When
+      await jeuneSqlRepository.save({
+        ...jeune!,
+        creeSansConseiller: undefined
+      })
+
+      // Then
+      const relu = await JeuneSqlModel.findByPk('jeune-venu-seul')
+      expect(relu?.creeSansConseiller).to.be.true()
+    })
+  })
+
+  describe('rendreAutonome', () => {
+    it('retire le conseiller, enregistre le profil et les préférences', async () => {
+      // Given
+      await ConseillerSqlModel.creer(
+        unConseillerDto({
+          id: 'conseiller-ft',
+          structure: Core.Structure.POLE_EMPLOI
+        })
+      )
+      await ConseillerSqlModel.creer(
+        unConseillerDto({
+          id: 'conseiller-initial',
+          structure: Core.Structure.POLE_EMPLOI
+        })
+      )
+      await JeuneSqlModel.creer(
+        unJeuneDto({
+          id: 'jeune-repris',
+          idConseiller: 'conseiller-ft',
+          idConseillerInitial: 'conseiller-initial',
+          structure: Core.Structure.POLE_EMPLOI,
+          dispositif: Profil.Dispositif.CEJ,
+          creeSansConseiller: true
+        })
+      )
+      const jeune = await jeuneSqlRepository.get('jeune-repris')
+
+      // When
+      await jeuneSqlRepository.rendreAutonome(Jeune.rendreAutonome(jeune!))
+
+      // Then
+      const relu = await JeuneSqlModel.findByPk('jeune-repris')
+      expect(relu?.idConseiller).to.be.null()
+      expect(relu?.idConseillerInitial).to.be.null()
+      expect(relu?.structure).to.equal(Profil.Structure.FRANCE_TRAVAIL)
+      expect(relu?.dispositif).to.equal(Profil.Dispositif.ESPACE_CANDIDAT)
+      expect(relu?.notificationsMessages).to.be.false()
+      expect(relu?.notificationsCreationActionConseiller).to.be.false()
+      expect(relu?.creeSansConseiller).to.be.true()
+      expect(relu?.idAuthentification).to.equal('un-id')
+    })
+  })
+
   describe('findAllJeunesByIdsAndConseiller', () => {
     const conseiller = unConseiller({ id: 'test' })
     const conseiller3 = unConseiller({ id: 'test3' })

@@ -42,6 +42,8 @@ export interface Jeune {
   conseiller?: Jeune.Conseiller
   conseillerInitial?: Jeune.ConseillerInitial
   dispositif: Profil.Dispositif | null
+  // Compte créé seul au login FT Connect : il survit au retrait du portefeuille
+  creeSansConseiller?: boolean
 }
 
 export namespace Jeune {
@@ -168,6 +170,9 @@ export namespace Jeune {
       }
     ): Promise<void>
 
+    // Retire le conseiller, pas seulement le profil
+    rendreAutonome(jeune: Jeune): Promise<void>
+
     changerDispositifDesJeunesDuConseiller(
       idConseiller: string,
       dispositif: Profil.Dispositif
@@ -249,6 +254,7 @@ export namespace Jeune {
         dateDerniereConnexion: maintenant,
         structure: Profil.Structure.FRANCE_TRAVAIL,
         dispositif: jeuneACreer.dispositif,
+        creeSansConseiller: true,
         preferences: {
           partageFavoris: true,
           alertesOffres: true,
@@ -369,6 +375,29 @@ export namespace Jeune {
         ...jeune.preferences,
         messages: true,
         creationActionConseiller: true
+      }
+    }
+  }
+
+  export function estVenuSeul(jeune: Jeune): boolean {
+    return jeune.creeSansConseiller === true
+  }
+
+  // Retiré du portefeuille, le jeune venu seul redevient non accompagné. Il
+  // repart en espace candidat, le dispositif le plus restrictif, jusqu'à la
+  // prochaine vérification de son statut FT par connect.
+  export function rendreAutonome(jeune: Jeune): Jeune {
+    return {
+      ...jeune,
+      conseiller: undefined,
+      conseillerInitial: undefined,
+      structure: Profil.Structure.FRANCE_TRAVAIL,
+      dispositif: Profil.Dispositif.ESPACE_CANDIDAT,
+      peutVoirLeComptageDesHeures: false,
+      preferences: {
+        ...jeune.preferences,
+        messages: false,
+        creationActionConseiller: false
       }
     }
   }

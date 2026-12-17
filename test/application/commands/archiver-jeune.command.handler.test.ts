@@ -13,10 +13,21 @@ import { Chat } from '../../../src/domain/chat'
 import { Evenement, EvenementService } from '../../../src/domain/evenement'
 import { Jeune } from '../../../src/domain/jeune/jeune'
 import { Mail } from '../../../src/domain/mail'
+import { Conseiller } from '../../../src/domain/milo/conseiller'
+import { PlanificateurService } from '../../../src/domain/planificateur'
+import {
+  CodeTypeRendezVous,
+  RendezVous
+} from '../../../src/domain/rendez-vous/rendez-vous'
 import { DateService } from '../../../src/utils/date-service'
 import { unUtilisateurConseiller } from '../../fixtures/authentification.fixture'
 import { uneDatetime } from '../../fixtures/date.fixture'
+import { unConseiller } from '../../fixtures/conseiller.fixture'
 import { unJeune } from '../../fixtures/jeune.fixture'
+import {
+  unJeuneDuRendezVous,
+  unRendezVous
+} from '../../fixtures/rendez-vous.fixture'
 import { StubbedClass, expect, stubClass } from '../../utils'
 import {
   emptySuccess,
@@ -34,6 +45,10 @@ describe('ArchiverJeuneCommandHandler', () => {
   let conseillerAuthorizer: StubbedClass<ConseillerAuthorizer>
   let dateService: StubbedClass<DateService>
   let mailService: StubbedType<Mail.Service>
+  let rendezVousRepository: StubbedType<RendezVous.Repository>
+  let listeDeDiffusionService: StubbedClass<Conseiller.ListeDeDiffusion.Service>
+  let planificateurService: StubbedClass<PlanificateurService>
+  let conseillerRepository: StubbedType<Conseiller.Repository>
 
   const maintenant = new Date('2022-03-01T03:24:00Z')
 
@@ -51,6 +66,13 @@ describe('ArchiverJeuneCommandHandler', () => {
     dateService.now.returns(DateTime.fromJSDate(maintenant))
     mailService = stubInterface(sandbox)
     mailService.envoyerEmailJeuneArchive.resolves()
+    rendezVousRepository = stubInterface(sandbox)
+    rendezVousRepository.getAllAVenirDuJeune.resolves([])
+    listeDeDiffusionService = stubClass(Conseiller.ListeDeDiffusion.Service)
+    planificateurService = stubClass(PlanificateurService)
+    planificateurService.supprimerRappelsParId.resolves()
+    conseillerRepository = stubInterface(sandbox)
+    mailService.envoyerMailRendezVous.resolves()
     archiverJeuneCommandHandler = new ArchiverJeuneCommandHandler(
       jeuneRepository,
       archivageJeuneRepository,
@@ -59,7 +81,11 @@ describe('ArchiverJeuneCommandHandler', () => {
       evenementService,
       conseillerAuthorizer,
       dateService,
-      mailService
+      mailService,
+      rendezVousRepository,
+      listeDeDiffusionService,
+      planificateurService,
+      conseillerRepository
     )
   })
 
@@ -129,6 +155,15 @@ describe('ArchiverJeuneCommandHandler', () => {
         expect(
           authentificationRepository.deleteUtilisateurIdp
         ).to.have.been.calledWithExactly('idJeune')
+      })
+
+      it('ne touche ni à ses rendez-vous ni aux listes de diffusion, supprimés avec lui', () => {
+        expect(
+          rendezVousRepository.getAllAVenirDuJeune
+        ).not.to.have.been.called()
+        expect(
+          listeDeDiffusionService.enleverLesJeunesDuConseiller
+        ).not.to.have.been.called()
       })
 
       it('supprime ses données en base', () => {
@@ -236,6 +271,195 @@ describe('ArchiverJeuneCommandHandler', () => {
           )
         )
       })
+    })
+  })
+
+  describe('handle, jeune venu seul avant sa reprise par un conseiller', () => {
+    const jeuneVenuSeul = unJeune({
+      id: 'idJeune',
+      structure: Profil.Structure.FRANCE_TRAVAIL,
+      dispositif: Profil.Dispositif.CEJ,
+      creeSansConseiller: true
+    })
+    const command: ArchiverJeuneCommand = {
+      idJeune: 'idJeune',
+      motif: ArchiveJeune.MotifSuppression.CONTRAT_ARRIVE_A_ECHEANCE,
+      dateFinAccompagnement: uneDatetime()
+    }
+
+    const leJeune = unJeuneDuRendezVous({ id: 'idJeune' })
+    const unAutreJeune = unJeuneDuRendezVous({ id: 'idAutreJeune' })
+    const rendezVousIndividuel = unRendezVous({
+      id: 'idRendezVousIndividuel',
+      jeunes: [leJeune]
+    })
+    const rendezVousPartage = unRendezVous({
+      id: 'idRendezVousPartage',
+      jeunes: [leJeune, unAutreJeune]
+    })
+    const animationCollective = unRendezVous({
+      id: 'idAnimationCollective',
+      type: CodeTypeRendezVous.ATELIER,
+      jeunes: [leJeune]
+    })
+
+    beforeEach(async () => {
+      archivageJeuneRepository.archiver.resolves(emptySuccess())
+      jeuneRepository.get.withArgs('idJeune').resolves(jeuneVenuSeul)
+      rendezVousRepository.getAllAVenirDuJeune
+        .withArgs('idJeune')
+        .resolves([
+          rendezVousIndividuel,
+          rendezVousPartage,
+          animationCollective
+        ])
+
+      // When
+      await archiverJeuneCommandHandler.handle(command)
+    })
+
+    it('garde son compte et son utilisateur IdP', () => {
+      expect(jeuneRepository.supprimer).not.to.have.been.called()
+      expect(
+        authentificationRepository.deleteUtilisateurIdp
+      ).not.to.have.been.called()
+    })
+
+    it('le rend autonome : sans conseiller, en espace candidat', () => {
+      expect(jeuneRepository.rendreAutonome).to.have.been.calledOnceWithExactly(
+        Jeune.rendreAutonome(jeuneVenuSeul)
+      )
+    })
+
+    it('archive les stats de fin d’accompagnement', () => {
+      expect(archivageJeuneRepository.archiver).to.have.been.calledOnce()
+      expect(archivageJeuneRepository.archiver.firstCall.args[0]).to.include({
+        idJeune: 'idJeune',
+        motif: command.motif,
+        dispositif: Profil.Dispositif.CEJ
+      })
+    })
+
+    it('supprime le chat avec l’ancien conseiller', () => {
+      expect(chatRepository.supprimerChat).to.have.been.calledWithExactly(
+        'idJeune'
+      )
+    })
+
+    it("n'envoie pas le mail de suppression de compte", () => {
+      expect(mailService.envoyerEmailJeuneArchive).not.to.have.been.called()
+    })
+
+    it("le retire des listes de diffusion de l'ancien conseiller", () => {
+      expect(
+        listeDeDiffusionService.enleverLesJeunesDuConseiller
+      ).to.have.been.calledOnceWithExactly(jeuneVenuSeul.conseiller!.id, [
+        'idJeune'
+      ])
+    })
+
+    it('supprime ses rendez-vous individuels à venir et leurs rappels', () => {
+      expect(rendezVousRepository.delete).to.have.been.calledOnceWithExactly(
+        'idRendezVousIndividuel'
+      )
+      expect(
+        planificateurService.supprimerRappelsParId
+      ).to.have.been.calledOnceWithExactly('idRendezVousIndividuel')
+    })
+
+    it("ne prévient pas le conseiller d'une suppression sans invitation", () => {
+      expect(mailService.envoyerMailRendezVous).not.to.have.been.called()
+    })
+
+    it('le désinscrit des rendez-vous à venir partagés et des animations collectives', () => {
+      expect(rendezVousRepository.save).to.have.been.calledTwice()
+      expect(rendezVousRepository.save).to.have.been.calledWithExactly(
+        RendezVous.sansLeJeune(rendezVousPartage, 'idJeune')
+      )
+      expect(rendezVousRepository.save).to.have.been.calledWithExactly(
+        RendezVous.sansLeJeune(animationCollective, 'idJeune')
+      )
+    })
+  })
+
+  describe('handle, jeune venu seul avec un rendez-vous individuel à venir avec invitation', () => {
+    const jeuneVenuSeul = unJeune({
+      id: 'idJeune',
+      structure: Profil.Structure.FRANCE_TRAVAIL,
+      dispositif: Profil.Dispositif.CEJ,
+      creeSansConseiller: true
+    })
+    const rendezVousAvecInvitation = unRendezVous({
+      id: 'idRendezVous',
+      jeunes: [unJeuneDuRendezVous({ id: 'idJeune' })],
+      invitation: true,
+      createur: { id: 'idCreateur', nom: 'Tavernier', prenom: 'Nils' }
+    })
+    const createur = unConseiller({ id: 'idCreateur' })
+
+    beforeEach(() => {
+      archivageJeuneRepository.archiver.resolves(emptySuccess())
+      jeuneRepository.get.withArgs('idJeune').resolves(jeuneVenuSeul)
+      rendezVousRepository.getAllAVenirDuJeune
+        .withArgs('idJeune')
+        .resolves([rendezVousAvecInvitation])
+      rendezVousRepository.getAndIncrementRendezVousIcsSequence
+        .withArgs('idRendezVous')
+        .resolves(3)
+    })
+
+    it("envoie au conseiller créateur le mail d'annulation du rendez-vous", async () => {
+      // Given
+      conseillerRepository.get.withArgs('idCreateur').resolves(createur)
+
+      // When
+      await archiverJeuneCommandHandler.handle({
+        idJeune: 'idJeune',
+        motif: ArchiveJeune.MotifSuppression.CONTRAT_ARRIVE_A_ECHEANCE
+      })
+
+      // Then
+      expect(
+        mailService.envoyerMailRendezVous
+      ).to.have.been.calledOnceWithExactly(
+        createur,
+        rendezVousAvecInvitation,
+        RendezVous.Operation.SUPPRESSION,
+        3
+      )
+    })
+
+    it("supprime le rendez-vous même si le créateur n'existe plus", async () => {
+      // Given
+      conseillerRepository.get.withArgs('idCreateur').resolves(undefined)
+
+      // When
+      const result = await archiverJeuneCommandHandler.handle({
+        idJeune: 'idJeune',
+        motif: ArchiveJeune.MotifSuppression.CONTRAT_ARRIVE_A_ECHEANCE
+      })
+
+      // Then
+      expect(result).to.deep.equal(emptySuccess())
+      expect(rendezVousRepository.delete).to.have.been.calledOnceWithExactly(
+        'idRendezVous'
+      )
+      expect(mailService.envoyerMailRendezVous).not.to.have.been.called()
+    })
+
+    it("n'échoue pas quand l'envoi du mail échoue", async () => {
+      // Given
+      conseillerRepository.get.withArgs('idCreateur').resolves(createur)
+      mailService.envoyerMailRendezVous.rejects(new Error('Brevo en 500'))
+
+      // When
+      const result = await archiverJeuneCommandHandler.handle({
+        idJeune: 'idJeune',
+        motif: ArchiveJeune.MotifSuppression.CONTRAT_ARRIVE_A_ECHEANCE
+      })
+
+      // Then
+      expect(result).to.deep.equal(emptySuccess())
     })
   })
 

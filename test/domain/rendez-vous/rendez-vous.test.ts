@@ -586,4 +586,45 @@ describe('Rendez-vous', () => {
       })
     })
   })
+
+  describe("retrait d'un jeune de ses rendez-vous à venir", () => {
+    const leJeune = unJeuneDuRendezVous({ id: 'idJeune' })
+    const unAutreJeune = unJeuneDuRendezVous({ id: 'idAutreJeune' })
+
+    it('supprime un rendez-vous dont il est le seul participant', () => {
+      const rendezVous = unRendezVous({ jeunes: [leJeune] })
+
+      expect(
+        RendezVous.doitEtreSupprimeSansLeJeune(rendezVous, 'idJeune')
+      ).to.be.true()
+    })
+
+    it("garde un rendez-vous qui a d'autres participants", () => {
+      const rendezVous = unRendezVous({ jeunes: [leJeune, unAutreJeune] })
+
+      expect(
+        RendezVous.doitEtreSupprimeSansLeJeune(rendezVous, 'idJeune')
+      ).to.be.false()
+    })
+
+    it('garde une animation collective dont il est le seul inscrit', () => {
+      const animationCollective = unRendezVous({
+        type: CodeTypeRendezVous.ATELIER,
+        jeunes: [leJeune]
+      })
+
+      expect(
+        RendezVous.doitEtreSupprimeSansLeJeune(animationCollective, 'idJeune')
+      ).to.be.false()
+    })
+
+    it('retire le jeune des participants', () => {
+      const rendezVous = unRendezVous({ jeunes: [leJeune, unAutreJeune] })
+
+      expect(RendezVous.sansLeJeune(rendezVous, 'idJeune')).to.deep.equal({
+        ...rendezVous,
+        jeunes: [unAutreJeune]
+      })
+    })
+  })
 })

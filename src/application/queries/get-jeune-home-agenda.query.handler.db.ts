@@ -59,9 +59,9 @@ export class GetJeuneHomeAgendaQueryHandler extends QueryHandler<
     utilisateur: Authentification.Utilisateur
   ): Promise<Result<JeuneHomeAgendaQueryModel>> {
     const jeuneSqlModel = await JeuneSqlModel.findByPk(query.idJeune, {
-      include: [{ model: ConseillerSqlModel, required: true }]
+      include: [ConseillerSqlModel]
     })
-    if (!jeuneSqlModel || !jeuneSqlModel.conseiller) {
+    if (!jeuneSqlModel) {
       return failure(new NonTrouveError('Jeune', query.idJeune))
     }
 

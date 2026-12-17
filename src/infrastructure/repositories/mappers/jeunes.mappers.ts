@@ -44,6 +44,9 @@ export function fromSqlToJeune(jeuneSqlModel: JeuneSqlModel): Jeune {
       id: jeuneSqlModel.idConseillerInitial
     }
   }
+  if (jeuneSqlModel.creeSansConseiller) {
+    jeune.creeSansConseiller = true
+  }
   return jeune
 }
 
