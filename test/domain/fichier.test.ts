@@ -88,8 +88,7 @@ describe('Fichier', () => {
     })
 
     describe('nom du fichier', () => {
-      const messageNomInvalide =
-        'Nom du fichier invalide : 1 à 255 caractères, sans chevron, guillemet, caractère de contrôle ni de direction d’écriture'
+      const messageNomInvalide = 'Nom du fichier invalide : 1 à 255 caractères'
 
       it('accepte un nom avec accents, espaces, apostrophes et parenthèses', () => {
         // Given
@@ -123,7 +122,7 @@ describe('Fichier', () => {
 
       it('accepte un nom avec un emoji composé', () => {
         // Given
-        const nom = 'photo 👩‍💻.png'
+        const nom = 'photo 👩\u200D💻.png'
         const fichierACreer = unFichierACreer()
         fichierACreer.fichier.name = nom
 
@@ -136,14 +135,42 @@ describe('Fichier', () => {
         )
       })
 
+      const nomsAssainis = {
+        'avec un chevron ouvrant': [
+          '<iframe srcdoc="x">rapport.pdf',
+          '_iframe srcdoc=_x__rapport.pdf'
+        ],
+        'avec un chevron fermant': ['rapport>.pdf', 'rapport_.pdf'],
+        'avec un guillemet': ['rapport".pdf', 'rapport_.pdf'],
+        'avec un antislash': ['rapport\\.pdf', 'rapport_.pdf'],
+        'avec un retour à la ligne': ['rapport\n.pdf', 'rapport_.pdf'],
+        'avec un caractère nul': ['rapport\u0000.pdf', 'rapport_.pdf'],
+        'avec un caractère de contrôle C1': [
+          'rapport\u0085.pdf',
+          'rapport_.pdf'
+        ],
+        'avec un caractère d’inversion de direction': [
+          'facture\u202Efdp.exe',
+          'facture_fdp.exe'
+        ]
+      }
+      Object.entries(nomsAssainis).forEach(([cas, [nom, nomAttendu]]) => {
+        it(`remplace par un tiret bas les caractères interdits d’un nom ${cas}`, () => {
+          // Given
+          const fichierACreer = unFichierACreer()
+          fichierACreer.fichier.name = nom
+
+          // When
+          const result = fichierFactory.creer(fichierACreer)
+
+          // Then
+          expect(result).to.deep.equal(
+            success(unFichier({ nom: nomAttendu, mimeType: 'image/jpeg' }))
+          )
+        })
+      })
+
       const nomsInvalides = {
-        'avec un chevron ouvrant': '<iframe srcdoc="x">rapport.pdf',
-        'avec un chevron fermant': 'rapport>.pdf',
-        'avec un guillemet': 'rapport".pdf',
-        'avec un retour à la ligne': 'rapport\n.pdf',
-        'avec un caractère nul': 'rapport\u0000.pdf',
-        'avec un caractère de contrôle C1': 'rapport\u0085.pdf',
-        'avec un caractère d’inversion de direction': 'facture\u202Efdp.exe',
         vide: '',
         'de 256 caractères': 'a'.repeat(256)
       }

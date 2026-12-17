@@ -25,7 +25,7 @@ import {
   unUtilisateurDecode
 } from '../../fixtures/authentification.fixture'
 import { uneImage, unFichierMetadata } from '../../fixtures/fichier.fixture'
-import { StubbedClass } from '../../utils'
+import { expect, StubbedClass } from '../../utils'
 import { ensureUserAuthenticationFailsIfInvalid } from '../../utils/ensure-user-authentication-fails-if-invalid'
 import { getApplicationWithStubbedDependencies } from '../../utils/module-for-testing'
 
@@ -189,6 +189,7 @@ describe('FichiersController', () => {
         .set('authorization', unHeaderAuthorization())
         // Then
         .expect(HttpStatus.BAD_REQUEST)
+      expect(televerserFichierCommandHandler.execute).not.to.have.been.called()
     })
 
     ensureUserAuthenticationFailsIfInvalid('post', '/fichiers')
