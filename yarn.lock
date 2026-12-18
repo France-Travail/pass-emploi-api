@@ -4680,9 +4680,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"elastic-apm-node@npm:4.18.0":
-  version: 4.18.0
-  resolution: "elastic-apm-node@npm:4.18.0"
+"elastic-apm-node@npm:4.19.0":
+  version: 4.19.0
+  resolution: "elastic-apm-node@npm:4.19.0"
   dependencies:
     "@elastic/ecs-pino-format": "npm:^1.5.0"
     "@opentelemetry/api": "npm:^1.4.1"
@@ -4704,6 +4704,7 @@ __metadata:
     http-headers: "npm:^3.0.2"
     import-in-the-middle: "npm:1.15.0"
     json-bigint: "npm:^1.0.0"
+    load-source-map: "npm:^3.0.1"
     lru-cache: "npm:10.2.0"
     measured-reporting: "npm:^1.51.1"
     module-details-from-path: "npm:^1.0.3"
@@ -4717,11 +4718,10 @@ __metadata:
     require-in-the-middle: "npm:^8.0.0"
     semver: "npm:^7.5.4"
     shallow-clone-shim: "npm:^2.0.0"
-    source-map: "npm:^0.8.0-beta.0"
     sql-summary: "npm:^1.0.1"
     stream-chopper: "npm:^3.0.1"
     unicode-byte-truncate: "npm:^1.0.0"
-  checksum: 10/839e2b0d2b4a54c2260fb523d0eb3718e3fb6192b588fce04703dba4217bd8c506c18edc027e53c6fe5e98a456c1cb600366fefa72e7dd91db79b1848694da5d
+  checksum: 10/704a57f36c185c05d1362261df4f33a6d5bcc24f36fe68af0996f04bc4db0c3f8e2f690d6990824d844b2d7f4c90666f70c21540500b27284d9113009822c475
   languageName: node
   linkType: hard
 
@@ -7064,6 +7064,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"load-source-map@npm:^3.0.1":
+  version: 3.0.1
+  resolution: "load-source-map@npm:3.0.1"
+  dependencies:
+    source-map: "npm:^0.8.0-beta.0"
+  checksum: 10/7a5c58d6835f1264afdd51504fa3d8db922fc2189b8ef839536e72fbbc13af6ba8c6387bcbcf5b348ef31e76e71458edd6a19fee34f5ea0009b3c16132f01bdb
+  languageName: node
+  linkType: hard
+
 "loader-runner@npm:^4.3.1":
   version: 4.3.2
   resolution: "loader-runner@npm:4.3.2"
@@ -7753,7 +7762,7 @@ __metadata:
     dirty-chai: "npm:^3.0.0"
     dotenv-cli: "npm:^11.1.0"
     dotvault: "npm:^0.0.9"
-    elastic-apm-node: "npm:4.18.0"
+    elastic-apm-node: "npm:4.19.0"
     eslint: "npm:^10.16.0"
     eslint-config-prettier: "npm:^10.1.9"
     eslint-plugin-chai-friendly: "npm:^1.2.1"
