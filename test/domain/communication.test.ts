@@ -1,6 +1,10 @@
 import { DateTime } from 'luxon'
 import { MauvaiseCommandeError } from '../../src/building-blocks/types/domain-error'
-import { isFailure, isSuccess } from '../../src/building-blocks/types/result'
+import {
+  isFailure,
+  isSuccess,
+  success
+} from '../../src/building-blocks/types/result'
 import { Communication } from '../../src/domain/communication'
 import { Notification } from '../../src/domain/notification/notification'
 import { expect } from '../utils'
@@ -66,60 +70,180 @@ describe('Communication', () => {
       expect(isSuccess(result)).to.equal(true)
     })
 
-    it('crée une communication avec un cta complet', () => {
-      // When
-      const result = Communication.creer({
+    describe("bouton d'une communication JEUNE", () => {
+      const aCreerJeune: Communication = {
         ...aCreer,
-        ctaLabel: 'Télécharger l’application',
-        ctaUrlAndroid: 'https://play.google.com/store/apps/details?id=xxx',
-        ctaUrlIos: 'https://apps.apple.com/app/apple-store/id123'
+        destinataire: Communication.Destinataire.JEUNE
+      }
+
+      it('crée une communication avec un cta complet', () => {
+        // When
+        const result = Communication.creer({
+          ...aCreerJeune,
+          ctaLabel: 'Télécharger l’application',
+          ctaUrlAndroid: 'https://play.google.com/store/apps/details?id=xxx',
+          ctaUrlIos: 'https://apps.apple.com/app/apple-store/id123'
+        })
+
+        // Then
+        expect(isSuccess(result)).to.equal(true)
       })
 
-      // Then
-      expect(isSuccess(result)).to.equal(true)
+      it('refuse un cta avec seulement ctaLabel renseigné', () => {
+        // When
+        const result = Communication.creer({
+          ...aCreerJeune,
+          ctaLabel: 'Télécharger l’application'
+        })
+
+        // Then
+        expect(isFailure(result)).to.equal(true)
+        if (isFailure(result)) {
+          expect(result.error).to.be.an.instanceOf(MauvaiseCommandeError)
+        }
+      })
+
+      it('refuse un cta avec seulement ctaUrlAndroid renseigné', () => {
+        // When
+        const result = Communication.creer({
+          ...aCreerJeune,
+          ctaUrlAndroid: 'https://play.google.com/store/apps/details?id=xxx'
+        })
+
+        // Then
+        expect(isFailure(result)).to.equal(true)
+        if (isFailure(result)) {
+          expect(result.error).to.be.an.instanceOf(MauvaiseCommandeError)
+        }
+      })
+
+      it('refuse un cta avec ctaLabel et ctaUrlAndroid mais sans ctaUrlIos', () => {
+        // When
+        const result = Communication.creer({
+          ...aCreerJeune,
+          ctaLabel: 'Télécharger l’application',
+          ctaUrlAndroid: 'https://play.google.com/store/apps/details?id=xxx'
+        })
+
+        // Then
+        expect(isFailure(result)).to.equal(true)
+        if (isFailure(result)) {
+          expect(result.error).to.be.an.instanceOf(MauvaiseCommandeError)
+        }
+      })
+
+      it('refuse ctaUrl, réservé au bouton du portail conseiller', () => {
+        // When
+        const result = Communication.creer({
+          ...aCreerJeune,
+          ctaLabel: 'Découvrir',
+          ctaUrl: 'https://exemple.fr',
+          ctaUrlAndroid: 'https://play.google.com/store/apps/details?id=xxx',
+          ctaUrlIos: 'https://apps.apple.com/app/apple-store/id123'
+        })
+
+        // Then
+        expect(isFailure(result)).to.equal(true)
+        if (isFailure(result)) {
+          expect(result.error.message).to.equal(
+            "ctaUrl est réservé aux communications CONSEILLER : le bouton d'une communication JEUNE prend ctaLabel, ctaUrlAndroid et ctaUrlIos"
+          )
+        }
+      })
     })
 
-    it('refuse un cta avec seulement ctaLabel renseigné', () => {
-      // When
-      const result = Communication.creer({
-        ...aCreer,
-        ctaLabel: 'Télécharger l’application'
+    describe("bouton d'une communication CONSEILLER", () => {
+      it('crée une communication avec un libellé et un lien https', () => {
+        // When
+        const result = Communication.creer({
+          ...aCreer,
+          ctaLabel: 'Donner mon avis',
+          ctaUrl: 'https://tally.so/r/exemple'
+        })
+
+        // Then
+        expect(result).to.deep.equal(
+          success({
+            ...aCreer,
+            ctaLabel: 'Donner mon avis',
+            ctaUrl: 'https://tally.so/r/exemple'
+          })
+        )
       })
 
-      // Then
-      expect(isFailure(result)).to.equal(true)
-      if (isFailure(result)) {
-        expect(result.error).to.be.an.instanceOf(MauvaiseCommandeError)
-      }
-    })
+      it('refuse un libellé sans lien', () => {
+        // When
+        const result = Communication.creer({
+          ...aCreer,
+          ctaLabel: 'Donner mon avis'
+        })
 
-    it('refuse un cta avec seulement ctaUrlAndroid renseigné', () => {
-      // When
-      const result = Communication.creer({
-        ...aCreer,
-        ctaUrlAndroid: 'https://play.google.com/store/apps/details?id=xxx'
+        // Then
+        expect(isFailure(result)).to.equal(true)
+        if (isFailure(result)) {
+          expect(result.error.message).to.equal(
+            'ctaLabel et ctaUrl doivent être renseignés ensemble ou absents ensemble'
+          )
+        }
       })
 
-      // Then
-      expect(isFailure(result)).to.equal(true)
-      if (isFailure(result)) {
-        expect(result.error).to.be.an.instanceOf(MauvaiseCommandeError)
-      }
-    })
+      it('refuse un lien sans libellé', () => {
+        // When
+        const result = Communication.creer({
+          ...aCreer,
+          ctaUrl: 'https://tally.so/r/exemple'
+        })
 
-    it('refuse un cta avec ctaLabel et ctaUrlAndroid mais sans ctaUrlIos', () => {
-      // When
-      const result = Communication.creer({
-        ...aCreer,
-        ctaLabel: 'Télécharger l’application',
-        ctaUrlAndroid: 'https://play.google.com/store/apps/details?id=xxx'
+        // Then
+        expect(isFailure(result)).to.equal(true)
+        if (isFailure(result)) {
+          expect(result.error.message).to.equal(
+            'ctaLabel et ctaUrl doivent être renseignés ensemble ou absents ensemble'
+          )
+        }
       })
 
-      // Then
-      expect(isFailure(result)).to.equal(true)
-      if (isFailure(result)) {
-        expect(result.error).to.be.an.instanceOf(MauvaiseCommandeError)
+      for (const lien of [
+        'tally.so/r/exemple',
+        'http://tally.so/r/exemple',
+        'https://',
+        'passemploi://plan-action'
+      ]) {
+        it(`refuse un lien qui n'est pas une adresse web en https : ${lien}`, () => {
+          // When
+          const result = Communication.creer({
+            ...aCreer,
+            ctaLabel: 'Donner mon avis',
+            ctaUrl: lien
+          })
+
+          // Then
+          expect(isFailure(result)).to.equal(true)
+          if (isFailure(result)) {
+            expect(result.error.message).to.equal(
+              'ctaUrl doit être une adresse web complète commençant par https://'
+            )
+          }
+        })
       }
+
+      it("refuse les liens Android et iOS, réservés au bouton de l'app jeune", () => {
+        // When
+        const result = Communication.creer({
+          ...aCreer,
+          ctaLabel: 'Télécharger l’application',
+          ctaUrlAndroid: 'https://play.google.com/store/apps/details?id=xxx',
+          ctaUrlIos: 'https://apps.apple.com/app/apple-store/id123'
+        })
+
+        // Then
+        expect(isFailure(result)).to.equal(true)
+        if (isFailure(result)) {
+          expect(result.error.message).to.equal(
+            "ctaUrlAndroid et ctaUrlIos sont réservés aux communications JEUNE : le bouton d'une communication CONSEILLER prend ctaLabel et ctaUrl"
+          )
+        }
+      })
     })
 
     const aCreerNotification: Communication = {
@@ -238,7 +362,23 @@ describe('Communication', () => {
       if (isFailure(result)) {
         expect(result.error).to.be.an.instanceOf(MauvaiseCommandeError)
         expect(result.error.message).to.equal(
-          'ctaLabel, ctaUrlAndroid et ctaUrlIos sont réservés aux communications IN_APP'
+          'ctaLabel, ctaUrl, ctaUrlAndroid et ctaUrlIos sont réservés aux communications IN_APP'
+        )
+      }
+    })
+
+    it("refuse une communication NOTIFICATION avec le lien d'un bouton conseiller", () => {
+      // When
+      const result = Communication.creer({
+        ...aCreerNotification,
+        ctaUrl: 'https://tally.so/r/exemple'
+      })
+
+      // Then
+      expect(isFailure(result)).to.equal(true)
+      if (isFailure(result)) {
+        expect(result.error.message).to.equal(
+          'ctaLabel, ctaUrl, ctaUrlAndroid et ctaUrlIos sont réservés aux communications IN_APP'
         )
       }
     })

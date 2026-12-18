@@ -810,8 +810,23 @@ Plusieurs communications peuvent viser la même population ; un utilisateur ne v
             'Le 15 octobre 2026, l’application pass emploi ne sera plus disponible. Vos services seront accessibles sur l’application Parcours Emploi.\nNous vous recommandons de ne plus ajouter de nouveaux bénéficiaires à votre portefeuille.'
         }
       },
+      bandeauConseillerAvecBouton: {
+        summary: 'Bandeau du portail conseiller avec un bouton',
+        value: {
+          idPopulation: 'PILOTE_1J1S',
+          destinataire: 'CONSEILLER',
+          type: 'IN_APP',
+          dateDebut: '2026-12-15T07:00:00.000Z',
+          dateFin: '2026-12-22T23:00:00.000Z',
+          titre: 'Votre avis compte',
+          contenu:
+            'Aidez-nous à améliorer le portail : répondez à notre questionnaire en 3 minutes.',
+          ctaLabel: 'Donner mon avis',
+          ctaUrl: 'https://tally.so/r/exemple'
+        }
+      },
       bandeauInAppAvecCta: {
-        summary: 'Bandeau in-app avec CTA',
+        summary: "Bandeau de l'app jeune avec un bouton",
         value: {
           idPopulation: 'PILOTE_1J1S',
           destinataire: 'JEUNE',
@@ -871,6 +886,7 @@ Plusieurs communications peuvent viser la même population ; un utilisateur ne v
         titre: payload.titre,
         contenu: payload.contenu,
         ctaLabel: payload.ctaLabel,
+        ctaUrl: payload.ctaUrl,
         ctaUrlAndroid: payload.ctaUrlAndroid,
         ctaUrlIos: payload.ctaUrlIos,
         typeNotification: payload.typeNotification,
@@ -938,6 +954,7 @@ Refusé (400) dès que l'envoi d'une NOTIFICATION a démarré.`
         titre: payload.titre,
         contenu: payload.contenu,
         ctaLabel: payload.ctaLabel,
+        ctaUrl: payload.ctaUrl,
         ctaUrlAndroid: payload.ctaUrlAndroid,
         ctaUrlIos: payload.ctaUrlIos,
         typeNotification: payload.typeNotification,

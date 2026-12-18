@@ -280,6 +280,28 @@ describe('ConseillersController', () => {
         .expect(communications)
     })
 
+    it('renvoie le bouton du message informatif quand il en a un', async () => {
+      // Given
+      const communications = {
+        messageInformatif: {
+          id: 3,
+          titre: 'Titre',
+          contenu: 'Contenu',
+          cta: { label: 'Donner mon avis', url: 'https://tally.so/r/exemple' }
+        }
+      }
+      getCommunicationsConseillerQueryHandler.execute
+        .withArgs({ idConseiller: '1' }, unUtilisateurDecode())
+        .resolves(success(communications))
+
+      // When - Then
+      await request(app.getHttpServer())
+        .get('/conseillers/1/communications')
+        .set('authorization', unHeaderAuthorization())
+        .expect(HttpStatus.OK)
+        .expect(communications)
+    })
+
     ensureUserAuthenticationFailsIfInvalid(
       'get',
       '/conseillers/1/communications'

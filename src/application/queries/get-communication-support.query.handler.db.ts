@@ -58,6 +58,7 @@ export class GetCommunicationSupportQueryHandler extends QueryHandler<
       titre: communication.titre,
       contenu: communication.contenu,
       ctaLabel: communication.ctaLabel ?? undefined,
+      ctaUrl: communication.ctaUrl ?? undefined,
       ctaUrlAndroid: communication.ctaUrlAndroid ?? undefined,
       ctaUrlIos: communication.ctaUrlIos ?? undefined,
       typeNotification: communication.typeNotification ?? undefined,

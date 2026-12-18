@@ -19,6 +19,7 @@ export interface Communication {
   titre: string
   contenu: string
   ctaLabel?: string
+  ctaUrl?: string
   ctaUrlAndroid?: string
   ctaUrlIos?: string
   typeNotification?: Notification.Type
@@ -74,12 +75,21 @@ export namespace Communication {
     cta?: Cta
   }
 
+  export interface CtaConseiller {
+    label: string
+    url: string
+  }
+
+  export interface MessageInformatifConseiller extends MessageInformatif {
+    cta?: CtaConseiller
+  }
+
   export interface Repository {
     // Visible entre date_debut (incluse) et date_fin (exclue) ; s'il y en a plusieurs, celle dont la fin est la plus proche.
     getMessageInformatifDuConseiller(
       idsPopulations: string[],
       maintenant: DateTime
-    ): Promise<MessageInformatif | undefined>
+    ): Promise<MessageInformatifConseiller | undefined>
 
     getMessageInformatifDuJeune(
       idsPopulations: string[],
@@ -147,15 +157,12 @@ export namespace Communication {
         )
       }
     }
-    const champsCta = [aCreer.ctaLabel, aCreer.ctaUrlAndroid, aCreer.ctaUrlIos]
-    const nbChampsCtaRenseignes = champsCta.filter(Boolean).length
-    if (nbChampsCtaRenseignes > 0 && nbChampsCtaRenseignes < champsCta.length) {
-      return failure(
-        new MauvaiseCommandeError(
-          'ctaLabel, ctaUrlAndroid et ctaUrlIos doivent être renseignés ensemble ou absents ensemble'
-        )
-      )
-    }
+    const aUnCta = [
+      aCreer.ctaLabel,
+      aCreer.ctaUrl,
+      aCreer.ctaUrlAndroid,
+      aCreer.ctaUrlIos
+    ].some(Boolean)
     if (aCreer.type === Type.NOTIFICATION) {
       if (aCreer.destinataire !== Destinataire.JEUNE) {
         return failure(
@@ -171,10 +178,10 @@ export namespace Communication {
           )
         )
       }
-      if (nbChampsCtaRenseignes > 0) {
+      if (aUnCta) {
         return failure(
           new MauvaiseCommandeError(
-            'ctaLabel, ctaUrlAndroid et ctaUrlIos sont réservés aux communications IN_APP'
+            'ctaLabel, ctaUrl, ctaUrlAndroid et ctaUrlIos sont réservés aux communications IN_APP'
           )
         )
       }
@@ -214,7 +221,59 @@ export namespace Communication {
           )
         )
       }
+      if (aUnCta) {
+        const erreurCta =
+          aCreer.destinataire === Destinataire.CONSEILLER
+            ? erreurCtaConseiller(aCreer)
+            : erreurCtaJeune(aCreer)
+        if (erreurCta) return failure(erreurCta)
+      }
     }
     return success({ ...aCreer })
+  }
+
+  function erreurCtaConseiller(
+    aCreer: Communication
+  ): MauvaiseCommandeError | undefined {
+    if (aCreer.ctaUrlAndroid || aCreer.ctaUrlIos) {
+      return new MauvaiseCommandeError(
+        "ctaUrlAndroid et ctaUrlIos sont réservés aux communications JEUNE : le bouton d'une communication CONSEILLER prend ctaLabel et ctaUrl"
+      )
+    }
+    if (!aCreer.ctaLabel || !aCreer.ctaUrl) {
+      return new MauvaiseCommandeError(
+        'ctaLabel et ctaUrl doivent être renseignés ensemble ou absents ensemble'
+      )
+    }
+    if (!estUnLienHttps(aCreer.ctaUrl)) {
+      return new MauvaiseCommandeError(
+        'ctaUrl doit être une adresse web complète commençant par https://'
+      )
+    }
+    return undefined
+  }
+
+  function erreurCtaJeune(
+    aCreer: Communication
+  ): MauvaiseCommandeError | undefined {
+    if (aCreer.ctaUrl) {
+      return new MauvaiseCommandeError(
+        "ctaUrl est réservé aux communications CONSEILLER : le bouton d'une communication JEUNE prend ctaLabel, ctaUrlAndroid et ctaUrlIos"
+      )
+    }
+    if (!aCreer.ctaLabel || !aCreer.ctaUrlAndroid || !aCreer.ctaUrlIos) {
+      return new MauvaiseCommandeError(
+        'ctaLabel, ctaUrlAndroid et ctaUrlIos doivent être renseignés ensemble ou absents ensemble'
+      )
+    }
+    return undefined
+  }
+
+  function estUnLienHttps(url: string): boolean {
+    try {
+      return new URL(url).protocol === 'https:'
+    } catch {
+      return false
+    }
   }
 }

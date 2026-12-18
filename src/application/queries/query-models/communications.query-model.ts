@@ -15,12 +15,31 @@ export class MessageInformatifQueryModel {
   contenu: string
 }
 
+export class CtaConseillerQueryModel {
+  @ApiProperty({ example: 'Donner mon avis' })
+  label: string
+
+  @ApiProperty({
+    description: 'Adresse en https, à ouvrir dans un nouvel onglet',
+    example: 'https://tally.so/r/exemple'
+  })
+  url: string
+}
+
+export class MessageInformatifConseillerQueryModel extends MessageInformatifQueryModel {
+  @ApiPropertyOptional({
+    type: CtaConseillerQueryModel,
+    description: 'Absent quand la communication n’a pas de bouton d’action'
+  })
+  cta?: CtaConseillerQueryModel
+}
+
 export class CommunicationsConseillerQueryModel {
   @ApiPropertyOptional({
-    type: MessageInformatifQueryModel,
+    type: MessageInformatifConseillerQueryModel,
     description: 'Absent quand aucune communication n’est visible'
   })
-  messageInformatif?: MessageInformatifQueryModel
+  messageInformatif?: MessageInformatifConseillerQueryModel
 }
 
 export class CtaQueryModel {

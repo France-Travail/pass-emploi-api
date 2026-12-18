@@ -30,6 +30,7 @@ export interface ModifierCommunicationCommand extends Command {
   titre: string
   contenu: string
   ctaLabel?: string
+  ctaUrl?: string
   ctaUrlAndroid?: string
   ctaUrlIos?: string
   typeNotification?: Notification.Type
@@ -90,6 +91,7 @@ export class ModifierCommunicationCommandHandler extends CommandHandler<
       titre: communication.titre,
       contenu: communication.contenu,
       ctaLabel: communication.ctaLabel ?? null,
+      ctaUrl: communication.ctaUrl ?? null,
       ctaUrlAndroid: communication.ctaUrlAndroid ?? null,
       ctaUrlIos: communication.ctaUrlIos ?? null,
       typeNotification: communication.typeNotification ?? null,

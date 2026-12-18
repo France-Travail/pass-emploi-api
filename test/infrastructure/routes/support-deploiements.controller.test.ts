@@ -850,6 +850,7 @@ describe('SupportDeploiementsController', () => {
           titre: 'Votre application évolue',
           contenu: 'Le 15 octobre 2026…',
           ctaLabel: undefined,
+          ctaUrl: undefined,
           ctaUrlAndroid: undefined,
           ctaUrlIos: undefined,
           typeNotification: undefined,
@@ -857,6 +858,30 @@ describe('SupportDeploiementsController', () => {
         },
         Authentification.unUtilisateurSupport()
       )
+    })
+
+    it("transmet le libellé et le lien du bouton d'une communication CONSEILLER", async () => {
+      // Given
+      creerCommunicationCommandHandler.execute.resolves(success({ id: 3 }))
+
+      // When - Then
+      await request(app.getHttpServer())
+        .post('/support/communications')
+        .send({
+          ...payload,
+          ctaLabel: 'Donner mon avis',
+          ctaUrl: 'https://tally.so/r/exemple'
+        })
+        .set({ 'X-API-KEY': 'api-key-support' })
+        .expect(HttpStatus.CREATED)
+
+      expect(
+        creerCommunicationCommandHandler.execute
+      ).to.have.been.calledWithMatch({
+        destinataire: Communication.Destinataire.CONSEILLER,
+        ctaLabel: 'Donner mon avis',
+        ctaUrl: 'https://tally.so/r/exemple'
+      })
     })
 
     it('renvoie 400 quand le destinataire est inconnu', async () => {
@@ -867,6 +892,43 @@ describe('SupportDeploiementsController', () => {
         .set({ 'X-API-KEY': 'api-key-support' })
         .expect(HttpStatus.BAD_REQUEST)
     })
+
+    it('renvoie 400 quand le libellé du bouton dépasse 255 caractères', async () => {
+      // When - Then
+      await request(app.getHttpServer())
+        .post('/support/communications')
+        .send({
+          ...payload,
+          ctaLabel: 'a'.repeat(256),
+          ctaUrl: 'https://tally.so/r/exemple'
+        })
+        .set({ 'X-API-KEY': 'api-key-support' })
+        .expect(HttpStatus.BAD_REQUEST)
+
+      expect(creerCommunicationCommandHandler.execute).not.to.have.been.called()
+    })
+
+    for (const champ of ['ctaUrlAndroid', 'ctaUrlIos']) {
+      it(`renvoie 400 quand ${champ} dépasse 255 caractères`, async () => {
+        // When - Then
+        await request(app.getHttpServer())
+          .post('/support/communications')
+          .send({
+            ...payload,
+            destinataire: Communication.Destinataire.JEUNE,
+            ctaLabel: 'Télécharger Parcours Emploi',
+            ctaUrlAndroid: 'https://play.google.com/store/apps/details?id=x',
+            ctaUrlIos: 'https://apps.apple.com/app/id1',
+            [champ]: 'https://exemple.fr/' + 'a'.repeat(250)
+          })
+          .set({ 'X-API-KEY': 'api-key-support' })
+          .expect(HttpStatus.BAD_REQUEST)
+
+        expect(
+          creerCommunicationCommandHandler.execute
+        ).not.to.have.been.called()
+      })
+    }
 
     it('crée une communication IN_APP sans date de fin', async () => {
       // Given
@@ -892,6 +954,7 @@ describe('SupportDeploiementsController', () => {
           titre: 'Votre application évolue',
           contenu: 'Le 15 octobre 2026…',
           ctaLabel: undefined,
+          ctaUrl: undefined,
           ctaUrlAndroid: undefined,
           ctaUrlIos: undefined,
           typeNotification: undefined,
@@ -933,6 +996,7 @@ describe('SupportDeploiementsController', () => {
           titre: 'Courte',
           contenu: 'Court',
           ctaLabel: undefined,
+          ctaUrl: undefined,
           ctaUrlAndroid: undefined,
           ctaUrlIos: undefined,
           typeNotification: Notification.Type.MIGRATION_PARCOURS_EMPLOI,
@@ -978,6 +1042,7 @@ describe('SupportDeploiementsController', () => {
           titre: 'Titre corrigé',
           contenu: 'Contenu corrigé',
           ctaLabel: undefined,
+          ctaUrl: undefined,
           ctaUrlAndroid: undefined,
           ctaUrlIos: undefined,
           typeNotification: undefined,
@@ -1012,6 +1077,7 @@ describe('SupportDeploiementsController', () => {
           titre: 'Titre corrigé',
           contenu: 'Contenu corrigé',
           ctaLabel: undefined,
+          ctaUrl: undefined,
           ctaUrlAndroid: undefined,
           ctaUrlIos: undefined,
           typeNotification: undefined,

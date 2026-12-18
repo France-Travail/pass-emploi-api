@@ -437,28 +437,43 @@ export class CreerCommunicationPayload {
 
   @ApiPropertyOptional({
     description:
-      'ctaLabel, ctaUrlAndroid et ctaUrlIos sont à renseigner ensemble ou à omettre tous les trois',
+      "Libellé du bouton d'une communication IN_APP. JEUNE : avec ctaUrlAndroid et ctaUrlIos. CONSEILLER : avec ctaUrl. À renseigner ensemble ou à omettre ensemble.",
     example: 'Télécharger Parcours Emploi'
   })
   @IsOptional()
   @IsString()
   @IsNotEmpty()
+  @MaxLength(255)
   ctaLabel?: string
 
   @ApiPropertyOptional({
-    description: 'Requis si ctaLabel ou ctaUrlIos est renseigné'
+    description:
+      'CONSEILLER seulement : lien du bouton, ouvert dans un nouvel onglet du portail. Adresse complète commençant par https://. Requis si ctaLabel est renseigné.',
+    example: 'https://tally.so/r/exemple'
   })
   @IsOptional()
   @IsString()
   @IsNotEmpty()
+  ctaUrl?: string
+
+  @ApiPropertyOptional({
+    description:
+      'JEUNE seulement. Requis si ctaLabel ou ctaUrlIos est renseigné'
+  })
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(255)
   ctaUrlAndroid?: string
 
   @ApiPropertyOptional({
-    description: 'Requis si ctaLabel ou ctaUrlAndroid est renseigné'
+    description:
+      'JEUNE seulement. Requis si ctaLabel ou ctaUrlAndroid est renseigné'
   })
   @IsOptional()
   @IsString()
   @IsNotEmpty()
+  @MaxLength(255)
   ctaUrlIos?: string
 
   @ApiPropertyOptional({
