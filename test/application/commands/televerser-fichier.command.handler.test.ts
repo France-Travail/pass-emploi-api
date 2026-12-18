@@ -182,6 +182,7 @@ describe('TeleverserFichierCommandHandler', () => {
             command,
             utilisateur
           )
+          await new Promise(resolve => setImmediate(resolve))
         })
 
         it('televerse le fichier sans jeune ou liste de diffusion', async () => {
@@ -303,6 +304,116 @@ describe('TeleverserFichierCommandHandler', () => {
             )
           })
         })
+      })
+    })
+  })
+
+  describe('declencherAnalyseAsynchrone', () => {
+    const fichier = unFichier()
+    const idJeune = 'id-jeune'
+    const idMessage = 'id-message'
+
+    async function recupererLesRejetsNonGeres(
+      action: () => Promise<void>
+    ): Promise<unknown[]> {
+      const rejetsNonGeres: unknown[] = []
+      const surRejetNonGere = (raison: unknown): void => {
+        rejetsNonGeres.push(raison)
+      }
+      process.on('unhandledRejection', surRejetNonGere)
+
+      await action()
+      await new Promise(resolve => setImmediate(resolve))
+      process.off('unhandledRejection', surRejetNonGere)
+
+      return rejetsNonGeres
+    }
+
+    beforeEach(() => {
+      chatRepository.envoyerStatutAnalysePJ.rejects(
+        new Error('Firestore indisponible')
+      )
+    })
+
+    describe('quand l’analyse est déclenchée', () => {
+      beforeEach(() => {
+        fichierRepository.declencherAnalyseAsynchrone.resolves(emptySuccess())
+      })
+
+      it('ne laisse pas de rejet non géré quand l’envoi du statut échoue', async () => {
+        // When
+        const rejetsNonGeres = await recupererLesRejetsNonGeres(() =>
+          televerserFichierCommandHandler.declencherAnalyseAsynchrone(
+            fichier,
+            idJeune,
+            idMessage
+          )
+        )
+
+        // Then
+        expect(rejetsNonGeres).to.be.empty()
+      })
+
+      it('planifie quand même la récupération du résultat quand l’envoi du statut échoue', async () => {
+        // When
+        await televerserFichierCommandHandler.declencherAnalyseAsynchrone(
+          fichier,
+          idJeune,
+          idMessage
+        )
+
+        // Then
+        expect(planificateurRepository.ajouterJob).to.have.been.calledOnce()
+      })
+    })
+
+    describe('quand le déclenchement de l’analyse échoue', () => {
+      beforeEach(() => {
+        fichierRepository.declencherAnalyseAsynchrone.resolves(
+          failure(new MauvaiseCommandeError('Analyse indisponible'))
+        )
+      })
+
+      it('supprime le fichier et ne laisse pas de rejet non géré quand l’envoi du statut échoue', async () => {
+        // When
+        const rejetsNonGeres = await recupererLesRejetsNonGeres(() =>
+          televerserFichierCommandHandler.declencherAnalyseAsynchrone(
+            fichier,
+            idJeune,
+            idMessage
+          )
+        )
+
+        // Then
+        expect(fichierRepository.softDelete).to.have.been.calledOnceWithExactly(
+          fichier.id
+        )
+        expect(rejetsNonGeres).to.be.empty()
+      })
+    })
+
+    describe('quand une exception survient', () => {
+      beforeEach(() => {
+        fichierRepository.declencherAnalyseAsynchrone.rejects(
+          new Error('Antivirus indisponible')
+        )
+      })
+
+      it('ne laisse pas de rejet non géré quand la suppression du fichier et l’envoi du statut échouent', async () => {
+        // Given
+        fichierRepository.softDelete.rejects(new Error('Base indisponible'))
+
+        // When
+        const rejetsNonGeres = await recupererLesRejetsNonGeres(() =>
+          televerserFichierCommandHandler.declencherAnalyseAsynchrone(
+            fichier,
+            idJeune,
+            idMessage
+          )
+        )
+
+        // Then
+        expect(rejetsNonGeres).to.be.empty()
       })
     })
   })

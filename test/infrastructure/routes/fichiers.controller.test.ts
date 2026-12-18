@@ -4,6 +4,7 @@ import {
   SupprimerFichierCommandHandler
 } from 'src/application/commands/supprimer-fichier.command.handler'
 import { TelechargerFichierQueryHandler } from 'src/application/queries/telecharger-fichier.query.handler'
+import { Fichier } from 'src/domain/fichier'
 import {
   DroitsInsuffisants,
   MauvaiseCommandeError,
@@ -190,6 +191,41 @@ describe('FichiersController', () => {
         // Then
         .expect(HttpStatus.BAD_REQUEST)
       expect(televerserFichierCommandHandler.execute).not.to.have.been.called()
+    })
+
+    it('renvoie une erreur 400 au message inchangé quand le fichier dépasse la taille maximale', async () => {
+      // Given
+      const fichierTropGros = Buffer.alloc(Fichier.TAILLE_MAX_EN_BYTES + 1)
+
+      // When
+      await request(app.getHttpServer())
+        .post('/fichiers')
+        .field({ jeunesIds: '1' })
+        .attach('fichier', fichierTropGros, {
+          filename: 'trop-gros.pdf',
+          contentType: 'application/pdf'
+        })
+        .set('authorization', unHeaderAuthorization())
+        // Then
+        .expect(HttpStatus.BAD_REQUEST)
+        .expect({
+          code: MauvaiseCommandeError.CODE,
+          message: 'Taille du fichier supérieure à 5 Mo'
+        })
+    })
+
+    const idsMessageInvalides = ['a/b', '', 'id message', '..', 'a'.repeat(65)]
+    idsMessageInvalides.forEach(idMessage => {
+      it(`renvoie une erreur 400 quand l’id du message est invalide : "${idMessage}"`, async () => {
+        // When
+        await request(app.getHttpServer())
+          .post('/fichiers')
+          .field({ jeunesIds: '1', idMessage })
+          .attach('fichier', 'test/fixtures/image.jpg')
+          .set('authorization', unHeaderAuthorization())
+          // Then
+          .expect(HttpStatus.BAD_REQUEST)
+      })
     })
 
     ensureUserAuthenticationFailsIfInvalid('post', '/fichiers')

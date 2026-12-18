@@ -25,6 +25,10 @@ export interface Fichier extends FichierMetadata {
 export const FichierRepositoryToken = 'FichierRepositoryToken'
 
 export namespace Fichier {
+  export const TAILLE_MAX_EN_MO = 5
+  export const TAILLE_MAX_EN_BYTES = TAILLE_MAX_EN_MO * 1048576
+  export const MESSAGE_TAILLE_TROP_GRANDE = `Taille du fichier supérieure à ${TAILLE_MAX_EN_MO} Mo`
+
   export interface ACreer {
     fichier: {
       buffer: Buffer
@@ -58,10 +62,8 @@ export namespace Fichier {
     ) {}
 
     creer(fichierACreer: Fichier.ACreer): Result<Fichier> {
-      const TAILLE_MAX_FICHIER_EN_MO = 5
-      const TAILLE_MAX_FICHIER_EN_BYTES = TAILLE_MAX_FICHIER_EN_MO * 1048576
       const tailleDuFichierTropGrande =
-        fichierACreer.fichier.size > TAILLE_MAX_FICHIER_EN_BYTES
+        fichierACreer.fichier.size > TAILLE_MAX_EN_BYTES
 
       const TYPES_AUTORISES = {
         pdf: 'application/pdf',
@@ -83,11 +85,7 @@ export namespace Fichier {
       const nomValide = nom.length > 0 && nom.length <= NOM_LONGUEUR_MAX
 
       if (tailleDuFichierTropGrande) {
-        return failure(
-          new MauvaiseCommandeError(
-            `Taille du fichier supérieure à ${TAILLE_MAX_FICHIER_EN_MO} Mo`
-          )
-        )
+        return failure(new MauvaiseCommandeError(MESSAGE_TAILLE_TROP_GRANDE))
       }
       if (!typeDuFichierAccepte) {
         return failure(

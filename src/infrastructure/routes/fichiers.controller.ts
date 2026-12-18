@@ -10,6 +10,7 @@ import {
   Post,
   Redirect,
   UploadedFile,
+  UseFilters,
   UseInterceptors
 } from '@nestjs/common'
 import { HttpStatus } from '@nestjs/common/enums/http-status.enum'
@@ -23,9 +24,11 @@ import {
 } from '../../application/commands/televerser-fichier.command.handler'
 import { TelechargerFichierQueryHandler } from '../../application/queries/telecharger-fichier.query.handler'
 import { Authentification } from '../../domain/authentification'
+import { Fichier } from '../../domain/fichier'
 import { Utilisateur } from '../decorators/authenticated.decorator'
 import { OidcQueryToken } from '../decorators/skip-oidc-auth.decorator'
 import { CustomSwaggerApiOAuth2 } from '../decorators/swagger.decorator'
+import { FichierTropGrosFilter } from '../filters/fichier-trop-gros.filter'
 import { handleResult } from './result.handler'
 import { TeleverserFichierPayload } from './validation/fichiers.inputs'
 
@@ -60,7 +63,13 @@ export class FilesController {
 
   @Post()
   @ApiConsumes('multipart/form-data')
-  @UseInterceptors(FileInterceptor('fichier', { defParamCharset: 'utf-8' }))
+  @UseFilters(FichierTropGrosFilter)
+  @UseInterceptors(
+    FileInterceptor('fichier', {
+      defParamCharset: 'utf-8',
+      limits: { fileSize: Fichier.TAILLE_MAX_EN_BYTES }
+    })
+  )
   async postFichier(
     @UploadedFile() fichier: Express.Multer.File,
     @Body() payload: TeleverserFichierPayload,

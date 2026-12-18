@@ -26,7 +26,7 @@ import {
 import { TOUT_PROFIL } from '../../domain/profil'
 import estJeune = Authentification.estJeune
 import estConseiller = Authentification.estConseiller
-import { buildError } from '../../utils/logger.module'
+import { buildError, rootLogger, toEcsError } from '../../utils/logger.module'
 
 export interface TeleverserFichierCommand extends Command {
   fichier: {
@@ -162,21 +162,14 @@ export class TeleverserFichierCommandHandler extends CommandHandler<
       } while (isFailure(declenchementAnalyse) && tryCount < MAX_TRY)
 
       if (isFailure(declenchementAnalyse)) {
-        this.fichierRepository.softDelete(fichier.id)
-        this.chatRepository.envoyerStatutAnalysePJ(
-          idJeune,
-          idMessage,
-          Chat.StatutPJ.ERREUR_ANALYSE,
-          { attendreLeMessage: true }
-        )
+        await this.abandonnerAnalyse(fichier, idJeune, idMessage)
         return
       }
 
-      this.chatRepository.envoyerStatutAnalysePJ(
+      await this.envoyerStatutAnalyse(
         idJeune,
         idMessage,
-        Chat.StatutPJ.ANALYSE_EN_COURS,
-        { attendreLeMessage: true }
+        Chat.StatutPJ.ANALYSE_EN_COURS
       )
       const intervalleRecuperationResultat = this.configService.get<number>(
         'jecliqueoupas.intervalleAnalyse'
@@ -192,12 +185,54 @@ export class TeleverserFichierCommandHandler extends CommandHandler<
       })
     } catch (e) {
       this.logger.error(buildError('Erreur Analyse PJ', e))
-      this.fichierRepository.softDelete(fichier.id)
-      this.chatRepository.envoyerStatutAnalysePJ(
+      await this.abandonnerAnalyse(fichier, idJeune, idMessage)
+    }
+  }
+
+  private async abandonnerAnalyse(
+    fichier: Fichier,
+    idJeune: string,
+    idMessage: string
+  ): Promise<void> {
+    try {
+      await this.fichierRepository.softDelete(fichier.id)
+    } catch (e) {
+      rootLogger.error(
+        {
+          context: 'TeleverserFichierCommandHandler',
+          labels: { jeune_id: idJeune, fichier_id: fichier.id },
+          error: toEcsError(e)
+        },
+        'Échec lors de la suppression du fichier dont l’analyse a échoué'
+      )
+    }
+    await this.envoyerStatutAnalyse(
+      idJeune,
+      idMessage,
+      Chat.StatutPJ.ERREUR_ANALYSE
+    )
+  }
+
+  private async envoyerStatutAnalyse(
+    idJeune: string,
+    idMessage: string,
+    statut: Chat.StatutPJ
+  ): Promise<void> {
+    try {
+      await this.chatRepository.envoyerStatutAnalysePJ(
         idJeune,
         idMessage,
-        Chat.StatutPJ.ERREUR_ANALYSE,
+        statut,
         { attendreLeMessage: true }
+      )
+    } catch (e) {
+      rootLogger.error(
+        {
+          context: 'TeleverserFichierCommandHandler',
+          labels: { jeune_id: idJeune, statut_pj: statut },
+          error: toEcsError(e)
+        },
+        'Échec lors de l’envoi du statut d’analyse de la pièce jointe'
       )
     }
   }
