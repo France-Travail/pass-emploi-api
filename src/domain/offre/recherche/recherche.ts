@@ -120,6 +120,7 @@ export namespace Recherche {
   }
 
   export interface ServiceCivique {
+    typeMission?: Offre.Engagement.TypeMission
     lat?: number
     lon?: number
     distance?: number

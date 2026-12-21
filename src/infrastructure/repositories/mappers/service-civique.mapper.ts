@@ -6,6 +6,10 @@ export function sqlToOffreServiceCivique(
 ): Offre.Favori.ServiceCivique {
   return {
     id: favoriOffreEngagementSqlModel.idOffre,
+    ...(favoriOffreEngagementSqlModel.typeMission && {
+      typeMission:
+        favoriOffreEngagementSqlModel.typeMission as Offre.Engagement.TypeMission
+    }),
     domaine: favoriOffreEngagementSqlModel.domaine,
     ville: favoriOffreEngagementSqlModel.ville ?? undefined,
     titre: favoriOffreEngagementSqlModel.titre,

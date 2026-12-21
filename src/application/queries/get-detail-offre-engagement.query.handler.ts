@@ -8,27 +8,30 @@ import { QueryHandler } from '../../building-blocks/types/query-handler'
 import {
   emptySuccess,
   failure,
+  isSuccess,
   Result,
   success
 } from '../../building-blocks/types/result'
 import { Authentification } from '../../domain/authentification'
 import { Evenement, EvenementService } from '../../domain/evenement'
+import { Offre } from '../../domain/offre/offre'
 import { TOUT_PROFIL } from '../../domain/profil'
 import { EngagementClient } from '../../infrastructure/clients/engagement-client'
 import {
   DetailOffreEngagementDto,
   OffreEngagementDto
 } from '../../infrastructure/repositories/offre/offre-service-civique-http.repository.db'
-import { DetailServiceCiviqueQueryModel } from './query-models/service-civique.query-model'
+import { estUneMissionDeServiceCivique } from './get-offres-engagement.query.handler'
+import { DetailOffreEngagementQueryModel } from './query-models/service-civique.query-model'
 
-export interface GetDetailOffreServiceCiviqueQuery extends Query {
+export interface GetDetailOffreEngagementQuery extends Query {
   idOffre: string
 }
 
 @Injectable()
-export class GetDetailOffreServiceCiviqueQueryHandler extends QueryHandler<
-  GetDetailOffreServiceCiviqueQuery,
-  Result<DetailServiceCiviqueQueryModel>
+export class GetDetailOffreEngagementQueryHandler extends QueryHandler<
+  GetDetailOffreEngagementQuery,
+  Result<DetailOffreEngagementQueryModel>
 > {
   readonly profilsAutorises = TOUT_PROFIL
 
@@ -36,18 +39,18 @@ export class GetDetailOffreServiceCiviqueQueryHandler extends QueryHandler<
     private engagementClient: EngagementClient,
     private evenementService: EvenementService
   ) {
-    super('GetDetailServiceCiviqueQueryHandler')
+    super('GetDetailOffreEngagementQueryHandler')
   }
 
   async handle(
-    query: GetDetailOffreServiceCiviqueQuery
-  ): Promise<Result<DetailServiceCiviqueQueryModel>> {
+    query: GetDetailOffreEngagementQuery
+  ): Promise<Result<DetailOffreEngagementQueryModel>> {
     try {
       const response =
         await this.engagementClient.get<DetailOffreEngagementDto>(
           `v0/mission/${query.idOffre}`
         )
-      return success(dtoToDetailServiceCiviqueQueryModel(response.data.data))
+      return success(dtoToDetailOffreEngagementQueryModel(response.data.data))
     } catch (e) {
       this.logger.error(e)
       if (e.response?.status >= 400 && e.response?.status < 500) {
@@ -70,20 +73,30 @@ export class GetDetailOffreServiceCiviqueQueryHandler extends QueryHandler<
     return emptySuccess()
   }
 
-  async monitor(utilisateur: Authentification.Utilisateur): Promise<void> {
+  async monitor(
+    utilisateur: Authentification.Utilisateur,
+    _query: GetDetailOffreEngagementQuery,
+    result?: Result<DetailOffreEngagementQueryModel>
+  ): Promise<void> {
     if (Authentification.estConseiller(utilisateur.type)) {
+      const typeMission =
+        result && isSuccess(result) ? result.data.typeMission : undefined
       await this.evenementService.creer(
-        Evenement.Code.OFFRE_SERVICE_CIVIQUE_AFFICHE,
+        estUneMissionDeServiceCivique(typeMission)
+          ? Evenement.Code.OFFRE_SERVICE_CIVIQUE_AFFICHE
+          : Evenement.Code.OFFRE_ENGAGEMENT_AFFICHEE,
         utilisateur
       )
     }
   }
 }
 
-function dtoToDetailServiceCiviqueQueryModel(
+function dtoToDetailOffreEngagementQueryModel(
   dto: OffreEngagementDto
-): DetailServiceCiviqueQueryModel {
+): DetailOffreEngagementQueryModel {
   return {
+    id: dto._id,
+    typeMission: Offre.Engagement.depuisTypeApiEngagement(dto.type),
     titre: dto.title,
     dateDeDebut: dto.startAt,
     dateDeFin: dto.endAt,

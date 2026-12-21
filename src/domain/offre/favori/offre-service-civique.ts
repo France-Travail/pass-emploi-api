@@ -10,6 +10,7 @@ export interface Localisation {
 
 export interface ServiceCivique {
   id: string
+  typeMission?: Offre.Engagement.TypeMission
   domaine: string
   titre: string
   ville?: string

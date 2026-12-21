@@ -3,6 +3,7 @@ import { Type } from 'class-transformer'
 import {
   IsBoolean,
   IsDateString,
+  IsEnum,
   IsNotEmpty,
   IsOptional,
   IsString,
@@ -122,6 +123,14 @@ export class AddFavoriServicesCivique implements Offre.Favori.ServiceCivique {
   @IsString()
   @IsNotEmpty()
   id: string
+
+  @ApiPropertyOptional({
+    enum: Offre.Engagement.TypeMission,
+    description: 'Absent : service civique'
+  })
+  @IsOptional()
+  @IsEnum(Offre.Engagement.TypeMission)
+  typeMission?: Offre.Engagement.TypeMission
 
   @ApiProperty()
   @IsString()

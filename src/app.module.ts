@@ -236,7 +236,7 @@ import { GetDetailJeuneQueryHandler } from './application/queries/get-detail-jeu
 import { GetDetailListeDeDiffusionQueryHandler } from './application/queries/get-detail-liste-de-diffusion.query.handler.db'
 import { GetDetailOffreEmploiQueryHandler } from './application/queries/get-detail-offre-emploi.query.handler'
 import { GetDetailOffreImmersionQueryHandlerV3 } from './application/queries/get-detail-offre-immersionV3.query.handler'
-import { GetDetailOffreServiceCiviqueQueryHandler } from './application/queries/get-detail-offre-service-civique.query.handler'
+import { GetDetailOffreEngagementQueryHandler } from './application/queries/get-detail-offre-engagement.query.handler'
 import { GetDiagorienteMetiersFavorisQueryHandler } from './application/queries/get-diagoriente-metiers-favoris.query.handler'
 import { GetDiagorienteUrlsQueryHandler } from './application/queries/get-diagoriente-urls.query.handler'
 import { GetDossierMiloJeuneQueryHandler } from './application/queries/get-dossier-milo-jeune.query.handler'
@@ -259,7 +259,7 @@ import { GetMotifsSuppressionJeuneQueryHandler } from './application/queries/get
 import { GetNotificationsJeuneQueryHandler } from './application/queries/get-notifications-jeune.query.handler.db'
 import { GetOffresEmploiQueryHandler } from './application/queries/get-offres-emploi.query.handler'
 import { GetOffresImmersionQueryHandlerV3 } from './application/queries/get-offres-immersionV3.query.handler'
-import { GetOffresServicesCiviqueQueryHandler } from './application/queries/get-offres-services-civique.query.handler'
+import { GetOffresEngagementQueryHandler } from './application/queries/get-offres-engagement.query.handler'
 import { GetPreferencesJeuneQueryHandler } from './application/queries/get-preferences-jeune.query.handler.db'
 import { GetFonctionnalitesJeuneQueryHandler } from './application/queries/get-fonctionnalites-jeune.query.handler'
 import { GetCGUJeuneQueryHandler } from './application/queries/get-cgu-jeune.query.handler'
@@ -485,6 +485,7 @@ import { RecherchesJeunesController } from './infrastructure/routes/recherches-j
 import { ReferentielsController } from './infrastructure/routes/referentiels.controller'
 import { RendezVousController } from './infrastructure/routes/rendez-vous.controller'
 import { ServicesCiviqueController } from './infrastructure/routes/services-civique.controller'
+import { OffresEngagementController } from './infrastructure/routes/offres-engagement.controller'
 import { StructuresMiloController } from './infrastructure/routes/structures.milo.controller'
 import { SupportController } from './infrastructure/routes/support.controller'
 import { SupportDeploiementsController } from './infrastructure/routes/support-deploiements.controller'
@@ -532,6 +533,7 @@ export const buildModuleMetadata = (): ModuleMetadata => ({
     OffresEmploiController,
     OffresImmersionController,
     ServicesCiviqueController,
+    OffresEngagementController,
     FavorisController,
     RecherchesJeunesController,
     RecherchesConseillersController,
@@ -904,8 +906,8 @@ export function buildQueryCommandsProviders(): Provider[] {
     GetConseillersQueryHandler,
     TransfererJeunesConseillerCommandHandler,
     InitCronsCommandHandler,
-    GetOffresServicesCiviqueQueryHandler,
-    GetDetailOffreServiceCiviqueQueryHandler,
+    GetOffresEngagementQueryHandler,
+    GetDetailOffreEngagementQueryHandler,
     CreerSuperviseursCommandHandler,
     DeleteSuperviseursCommandHandler,
     GetTypesRendezVousQueryHandler,

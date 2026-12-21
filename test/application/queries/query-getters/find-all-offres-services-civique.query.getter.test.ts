@@ -1,4 +1,4 @@
-import { GetServicesCiviqueQuery } from '../../../../src/application/queries/get-offres-services-civique.query.handler'
+import { GetOffresEngagementQuery } from '../../../../src/application/queries/get-offres-engagement.query.handler'
 import { FindAllOffresServicesCiviqueQueryGetter } from '../../../../src/application/queries/query-getters/find-all-offres-services-civique.query.getter'
 import { ErreurHttp } from '../../../../src/building-blocks/types/domain-error'
 import { failure, success } from '../../../../src/building-blocks/types/result'
@@ -19,9 +19,9 @@ describe('FindAllOffresServicesCiviqueQueryGetter', () => {
 
   describe('.handle', () => {
     describe('Quand tout va bien', () => {
-      it('quand tous les query params sont fournis', async () => {
+      it('cherche les missions de service civique par défaut', async () => {
         // Given
-        const criteres: GetServicesCiviqueQuery = {
+        const criteres: GetOffresEngagementQuery = {
           page: 1,
           limit: 50,
           dateDeDebutMaximum: '2022-02-17T10:00:00Z',
@@ -31,15 +31,14 @@ describe('FindAllOffresServicesCiviqueQueryGetter', () => {
           domaine: 'environnement'
         }
         const params = new URLSearchParams()
-        params.append('size', '50')
-        params.append('from', '0')
+        params.append('type', 'volontariat_service_civique')
+        params.append('limit', '50')
+        params.append('skip', '0')
         params.append('lat', '48.86899229710103')
         params.append('lon', '2.3342718577284205')
         params.append('startAt', 'lt:2022-02-17T10:00:00.000Z')
         params.append('distance', '10km')
         params.append('domain', 'environnement')
-        params.append('publisher', Offre.ServiceCivique.Editeur.SERVICE_CIVIQUE)
-        params.append('sortBy', 'createdAt')
 
         serviceCiviqueClient.get.resolves({
           status: 200,
@@ -47,7 +46,7 @@ describe('FindAllOffresServicesCiviqueQueryGetter', () => {
           headers: {},
           config: {} as never,
           data: {
-            total: 1,
+            total: 312,
             hits: [uneOffreServiceCiviqueDto()]
           }
         })
@@ -63,9 +62,10 @@ describe('FindAllOffresServicesCiviqueQueryGetter', () => {
         )
         expect(result).to.be.deep.equal(
           success({
-            total: 1,
+            total: 312,
             results: [
               {
+                typeMission: Offre.Engagement.TypeMission.SERVICE_CIVIQUE,
                 dateDeDebut: '2022-02-17T10:00:00.000Z',
                 domaine: 'Informatique',
                 id: 'unId',
@@ -81,9 +81,10 @@ describe('FindAllOffresServicesCiviqueQueryGetter', () => {
           })
         )
       })
-      it('avec la deuxième page', async () => {
+      it('cherche un autre type de mission, avec la deuxième page', async () => {
         // Given
-        const criteres: GetServicesCiviqueQuery = {
+        const criteres: GetOffresEngagementQuery = {
+          typeMission: Offre.Engagement.TypeMission.BENEVOLAT,
           page: 2,
           limit: 63,
           dateDeDebutMaximum: '2022-02-17T10:00:00Z',
@@ -93,15 +94,14 @@ describe('FindAllOffresServicesCiviqueQueryGetter', () => {
           dateDeCreationMinimum: '2022-02-17T10:00:00Z'
         }
         const params = new URLSearchParams()
-        params.append('size', '63')
-        params.append('from', '63')
+        params.append('type', 'benevolat')
+        params.append('limit', '63')
+        params.append('skip', '63')
         params.append('lat', '48.86899229710103')
         params.append('lon', '2.3342718577284205')
         params.append('startAt', 'lt:2022-02-17T10:00:00.000Z')
-        params.append('distance', '10km')
-        params.append('publisher', Offre.ServiceCivique.Editeur.SERVICE_CIVIQUE)
-        params.append('sortBy', 'createdAt')
         params.append('createdAt', 'gt:2022-02-17T10:00:00Z')
+        params.append('distance', '10km')
 
         serviceCiviqueClient.get.resolves({
           status: 200,
@@ -109,8 +109,8 @@ describe('FindAllOffresServicesCiviqueQueryGetter', () => {
           headers: {},
           config: {} as never,
           data: {
-            total: 1,
-            hits: [uneOffreServiceCiviqueDto()]
+            total: 312,
+            hits: [{ ...uneOffreServiceCiviqueDto(), type: 'benevolat' }]
           }
         })
 
@@ -125,9 +125,10 @@ describe('FindAllOffresServicesCiviqueQueryGetter', () => {
         )
         expect(result).to.be.deep.equal(
           success({
-            total: 1,
+            total: 312,
             results: [
               {
+                typeMission: Offre.Engagement.TypeMission.BENEVOLAT,
                 dateDeDebut: '2022-02-17T10:00:00.000Z',
                 domaine: 'Informatique',
                 id: 'unId',
@@ -147,7 +148,7 @@ describe('FindAllOffresServicesCiviqueQueryGetter', () => {
     describe('Quand il y a une erreur', () => {
       it('renvoie une failure http', async () => {
         // Given
-        const criteres: GetServicesCiviqueQuery = {
+        const criteres: GetOffresEngagementQuery = {
           page: 1,
           limit: 50
         }

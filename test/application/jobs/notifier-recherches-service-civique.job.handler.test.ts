@@ -3,9 +3,11 @@ import { DateTime } from 'luxon'
 import { createSandbox } from 'sinon'
 import { SuiviJob } from 'src/domain/suivi-job'
 import { NotifierRecherchesServiceCiviqueJobHandler } from '../../../src/application/jobs/notifier-recherches-service-civique.job.handler'
-import { GetServicesCiviqueQuery } from '../../../src/application/queries/get-offres-services-civique.query.handler'
+import { GetOffresEngagementQuery } from '../../../src/application/queries/get-offres-engagement.query.handler'
 import { FindAllOffresServicesCiviqueQueryGetter } from '../../../src/application/queries/query-getters/find-all-offres-services-civique.query.getter'
-import { success } from '../../../src/building-blocks/types/result'
+import { OffreEngagementQueryModel } from '../../../src/application/queries/query-models/service-civique.query-model'
+import { ErreurHttp } from '../../../src/building-blocks/types/domain-error'
+import { failure, success } from '../../../src/building-blocks/types/result'
 import { ConfigurationApplication } from '../../../src/domain/jeune/configuration-application'
 import { Notification } from '../../../src/domain/notification/notification'
 import { Offre } from '../../../src/domain/offre/offre'
@@ -15,6 +17,10 @@ import { unJeune } from '../../fixtures/jeune.fixture'
 import { uneOffreServiceCivique } from '../../fixtures/offre-service-civique.fixture'
 import { uneRecherche } from '../../fixtures/recherche.fixture'
 import { expect, StubbedClass, stubClass } from '../../utils'
+
+const uneOffreEngagement = (
+  typeMission = Offre.Engagement.TypeMission.SERVICE_CIVIQUE
+): OffreEngagementQueryModel => ({ ...uneOffreServiceCivique(), typeMission })
 
 describe('NotifierRecherchesServiceCiviqueJobHandler', () => {
   describe('handle', () => {
@@ -45,6 +51,9 @@ describe('NotifierRecherchesServiceCiviqueJobHandler', () => {
       dateService.now.returns(now)
       notificationService.notifierNouvellesOffres.resolves()
       suiviJobService = stubInterface(sandbox)
+      findAllOffresServicesCiviqueQueryGetter.handle.resolves(
+        success({ total: 0, results: [] })
+      )
 
       notifierRecherchesServiceCiviqueJobHandler =
         new NotifierRecherchesServiceCiviqueJobHandler(
@@ -62,6 +71,7 @@ describe('NotifierRecherchesServiceCiviqueJobHandler', () => {
         // Given
         findAllOffresServicesCiviqueQueryGetter.handle
           .withArgs({
+            typeMission: Offre.Engagement.TypeMission.SERVICE_CIVIQUE,
             page: 1,
             limit: 1000,
             dateDeCreationMinimum: hier
@@ -75,17 +85,19 @@ describe('NotifierRecherchesServiceCiviqueJobHandler', () => {
         expect(result.succes).to.equal(true)
         expect(result.resultat).to.deep.equal({
           nombreDeNouvellesOffres: 0,
-          recherchesCorrespondantes: 0
+          recherchesCorrespondantes: 0,
+          typesDeMissionEnEchec: []
         })
       })
     })
     describe('quand il y a une nouvelle offre depuis hier à 10 heures', () => {
-      const uneOffre = uneOffreServiceCivique()
+      const uneOffre = uneOffreEngagement()
 
       beforeEach(() => {
         // Given
         findAllOffresServicesCiviqueQueryGetter.handle
           .withArgs({
+            typeMission: Offre.Engagement.TypeMission.SERVICE_CIVIQUE,
             page: 1,
             limit: 1000,
             dateDeCreationMinimum: hier
@@ -95,7 +107,8 @@ describe('NotifierRecherchesServiceCiviqueJobHandler', () => {
       describe('quand aucune recherche ne correspond', () => {
         it('renvoie juste les stats', async () => {
           // Given
-          const criteres: GetServicesCiviqueQuery = {
+          const criteres: GetOffresEngagementQuery = {
+            typeMission: Offre.Engagement.TypeMission.SERVICE_CIVIQUE,
             domaine: uneOffre.domaine,
             lat: uneOffre.localisation!.latitude,
             lon: uneOffre.localisation!.longitude,
@@ -113,7 +126,8 @@ describe('NotifierRecherchesServiceCiviqueJobHandler', () => {
           expect(result.succes).to.equal(true)
           expect(result.resultat).to.deep.equal({
             nombreDeNouvellesOffres: 1,
-            recherchesCorrespondantes: 0
+            recherchesCorrespondantes: 0,
+            typesDeMissionEnEchec: []
           })
         })
       })
@@ -121,7 +135,8 @@ describe('NotifierRecherchesServiceCiviqueJobHandler', () => {
         let result: SuiviJob
         beforeEach(async () => {
           // Given
-          const criteres: GetServicesCiviqueQuery = {
+          const criteres: GetOffresEngagementQuery = {
+            typeMission: Offre.Engagement.TypeMission.SERVICE_CIVIQUE,
             domaine: uneOffre.domaine,
             lat: uneOffre.localisation!.latitude,
             lon: uneOffre.localisation!.longitude,
@@ -143,7 +158,8 @@ describe('NotifierRecherchesServiceCiviqueJobHandler', () => {
           expect(result.succes).to.equal(true)
           expect(result.resultat).to.deep.equal({
             nombreDeNouvellesOffres: 1,
-            recherchesCorrespondantes: 1
+            recherchesCorrespondantes: 1,
+            typesDeMissionEnEchec: []
           })
         })
 
@@ -167,17 +183,19 @@ describe('NotifierRecherchesServiceCiviqueJobHandler', () => {
     describe('quand il y a une offre qui répond aux critères de plus de 100 recherches', () => {
       it('fais la recherche en 2 fois', async () => {
         // Given
-        const uneOffre = uneOffreServiceCivique()
+        const uneOffre = uneOffreEngagement()
 
         findAllOffresServicesCiviqueQueryGetter.handle
           .withArgs({
+            typeMission: Offre.Engagement.TypeMission.SERVICE_CIVIQUE,
             page: 1,
             limit: 1000,
             dateDeCreationMinimum: hier
           })
           .resolves(success({ total: 1, results: [uneOffre] }))
 
-        const criteres: GetServicesCiviqueQuery = {
+        const criteres: GetOffresEngagementQuery = {
+          typeMission: Offre.Engagement.TypeMission.SERVICE_CIVIQUE,
           domaine: uneOffre.domaine,
           lat: uneOffre.localisation!.latitude,
           lon: uneOffre.localisation!.longitude,
@@ -204,13 +222,14 @@ describe('NotifierRecherchesServiceCiviqueJobHandler', () => {
     describe('quand il y a une offre sans localisation', () => {
       it("passe à l'offre suivante", async () => {
         // Given
-        const uneOffreSansLocalisation: Offre.Favori.ServiceCivique = {
-          ...uneOffreServiceCivique(),
+        const uneOffreSansLocalisation: OffreEngagementQueryModel = {
+          ...uneOffreEngagement(),
           localisation: undefined
         }
 
         findAllOffresServicesCiviqueQueryGetter.handle
           .withArgs({
+            typeMission: Offre.Engagement.TypeMission.SERVICE_CIVIQUE,
             page: 1,
             limit: 1000,
             dateDeCreationMinimum: hier
@@ -222,6 +241,79 @@ describe('NotifierRecherchesServiceCiviqueJobHandler', () => {
 
         // Then
         expect(result.succes).to.be.true()
+      })
+    })
+    describe('quand il y a une nouvelle mission de bénévolat', () => {
+      it('cherche les alertes de bénévolat', async () => {
+        // Given
+        const uneMissionDeBenevolat = uneOffreEngagement(
+          Offre.Engagement.TypeMission.BENEVOLAT
+        )
+        findAllOffresServicesCiviqueQueryGetter.handle
+          .withArgs({
+            typeMission: Offre.Engagement.TypeMission.BENEVOLAT,
+            page: 1,
+            limit: 1000,
+            dateDeCreationMinimum: hier
+          })
+          .resolves(success({ total: 1, results: [uneMissionDeBenevolat] }))
+        rechercheRepository.trouverLesRecherchesServicesCiviques.resolves([])
+
+        // When
+        const result = await notifierRecherchesServiceCiviqueJobHandler.handle()
+
+        // Then
+        expect(
+          findAllOffresServicesCiviqueQueryGetter.handle
+        ).to.have.callCount(Object.values(Offre.Engagement.TypeMission).length)
+        expect(
+          rechercheRepository.trouverLesRecherchesServicesCiviques
+        ).to.have.been.calledOnceWithExactly(
+          {
+            typeMission: Offre.Engagement.TypeMission.BENEVOLAT,
+            domaine: uneMissionDeBenevolat.domaine,
+            lat: uneMissionDeBenevolat.localisation!.latitude,
+            lon: uneMissionDeBenevolat.localisation!.longitude,
+            dateDeDebutMinimum: uneMissionDeBenevolat.dateDeDebut
+          },
+          LIMITE_PAGINATION,
+          0,
+          aujourdhuiAMinuit
+        )
+        expect(result.resultat).to.deep.equal({
+          nombreDeNouvellesOffres: 1,
+          recherchesCorrespondantes: 0,
+          typesDeMissionEnEchec: []
+        })
+      })
+    })
+
+    describe("quand l'API Engagement échoue pour un type de mission", () => {
+      it('traite les autres types et signale le type en échec', async () => {
+        // Given
+        findAllOffresServicesCiviqueQueryGetter.handle
+          .withArgs({
+            typeMission: Offre.Engagement.TypeMission.BENEVOLAT,
+            page: 1,
+            limit: 1000,
+            dateDeCreationMinimum: hier
+          })
+          .resolves(failure(new ErreurHttp('Service indisponible', 503)))
+
+        // When
+        const result = await notifierRecherchesServiceCiviqueJobHandler.handle()
+
+        // Then
+        expect(
+          findAllOffresServicesCiviqueQueryGetter.handle
+        ).to.have.callCount(Object.values(Offre.Engagement.TypeMission).length)
+        expect(result.succes).to.equal(false)
+        expect(result.nbErreurs).to.equal(1)
+        expect(result.resultat).to.deep.equal({
+          nombreDeNouvellesOffres: 0,
+          recherchesCorrespondantes: 0,
+          typesDeMissionEnEchec: [Offre.Engagement.TypeMission.BENEVOLAT]
+        })
       })
     })
   })

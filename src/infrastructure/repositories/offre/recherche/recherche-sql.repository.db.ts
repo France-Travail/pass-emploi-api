@@ -7,7 +7,7 @@ import { DateTime } from 'luxon'
 import { GetOffresEmploiQuery } from '../../../../application/queries/get-offres-emploi.query.handler'
 import { CommuneSqlModel } from '../../../sequelize/models/commune.sql-model'
 import { SequelizeInjectionToken } from '../../../sequelize/providers'
-import { GetServicesCiviqueQuery } from '../../../../application/queries/get-offres-services-civique.query.handler'
+import { GetOffresEngagementQuery } from '../../../../application/queries/get-offres-engagement.query.handler'
 import { Offre } from '../../../../domain/offre/offre'
 
 @Injectable()
@@ -95,7 +95,7 @@ export class RechercheSqlRepository implements Recherche.Repository {
         latitude = criteres.lat
         break
       case Recherche.Type.OFFRES_SERVICES_CIVIQUE:
-        criteres = recherche.criteres as GetServicesCiviqueQuery
+        criteres = recherche.criteres as GetOffresEngagementQuery
         distance = criteres.distance ?? Offre.Recherche.DISTANCE_PAR_DEFAUT
         longitude = criteres.lon
         latitude = criteres.lat
@@ -255,7 +255,7 @@ export class RechercheSqlRepository implements Recherche.Repository {
   }
 
   async trouverLesRecherchesServicesCiviques(
-    query: GetServicesCiviqueQuery,
+    query: GetOffresEngagementQuery,
     limit: number,
     offset: number,
     dateDerniereRecherche: DateTime
@@ -264,6 +264,7 @@ export class RechercheSqlRepository implements Recherche.Repository {
       { type: Recherche.Type.OFFRES_SERVICES_CIVIQUE }
     ]
     filtres.push(
+      this.construireLeFiltreTypeMission(query),
       this.construireLeFiltreDomaine(query),
       this.construireLeFiltreDateDeDebut(query),
       this.construireLeFiltreDepuisLaDerniereRecherche(dateDerniereRecherche),
@@ -282,6 +283,27 @@ export class RechercheSqlRepository implements Recherche.Repository {
       }
     })
     return rechercheSqlModels.map(fromSqlToRecherche)
+  }
+
+  private construireLeFiltreTypeMission(
+    query: Offre.Recherche.ServiceCivique
+  ): WhereOptions {
+    if (
+      query.typeMission &&
+      query.typeMission !== Offre.Engagement.TypeMission.SERVICE_CIVIQUE
+    ) {
+      return { criteres: { typeMission: { [Op.eq]: query.typeMission } } }
+    }
+    return {
+      criteres: {
+        typeMission: {
+          [Op.or]: [
+            { [Op.eq]: null },
+            { [Op.eq]: Offre.Engagement.TypeMission.SERVICE_CIVIQUE }
+          ]
+        }
+      }
+    }
   }
 
   private construireLeFiltreLocalisation(
@@ -343,7 +365,7 @@ export class RechercheSqlRepository implements Recherche.Repository {
   }
 
   private construireLeFiltreDomaine(
-    query: GetServicesCiviqueQuery
+    query: GetOffresEngagementQuery
   ): WhereOptions {
     if (query.domaine) {
       return {

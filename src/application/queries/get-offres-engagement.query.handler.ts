@@ -9,11 +9,13 @@ import {
 } from '../../building-blocks/types/result'
 import { Authentification } from '../../domain/authentification'
 import { Evenement, EvenementService } from '../../domain/evenement'
+import { Offre } from '../../domain/offre/offre'
 import { TOUT_PROFIL } from '../../domain/profil'
 import { FindAllOffresServicesCiviqueQueryGetter } from './query-getters/find-all-offres-services-civique.query.getter'
-import { ServicesCiviqueQueryModel } from './query-models/service-civique.query-model'
+import { OffresEngagementQueryModel } from './query-models/service-civique.query-model'
 
-export interface GetServicesCiviqueQuery extends Query {
+export interface GetOffresEngagementQuery extends Query {
+  typeMission?: Offre.Engagement.TypeMission
   page?: number
   limit?: number
   lat?: number
@@ -26,9 +28,9 @@ export interface GetServicesCiviqueQuery extends Query {
 }
 
 @Injectable()
-export class GetOffresServicesCiviqueQueryHandler extends QueryHandler<
-  GetServicesCiviqueQuery,
-  Result<ServicesCiviqueQueryModel>
+export class GetOffresEngagementQueryHandler extends QueryHandler<
+  GetOffresEngagementQuery,
+  Result<OffresEngagementQueryModel>
 > {
   readonly profilsAutorises = TOUT_PROFIL
 
@@ -36,12 +38,12 @@ export class GetOffresServicesCiviqueQueryHandler extends QueryHandler<
     private findAllOffresServicesCiviqueQueryGetter: FindAllOffresServicesCiviqueQueryGetter,
     private evenementService: EvenementService
   ) {
-    super('GetServicesCiviqueQueryHandler')
+    super('GetOffresEngagementQueryHandler')
   }
 
   async handle(
-    query: GetServicesCiviqueQuery
-  ): Promise<Result<ServicesCiviqueQueryModel>> {
+    query: GetOffresEngagementQuery
+  ): Promise<Result<OffresEngagementQueryModel>> {
     const result =
       await this.findAllOffresServicesCiviqueQueryGetter.handle(query)
 
@@ -57,10 +59,23 @@ export class GetOffresServicesCiviqueQueryHandler extends QueryHandler<
     return emptySuccess()
   }
 
-  async monitor(utilisateur: Authentification.Utilisateur): Promise<void> {
+  async monitor(
+    utilisateur: Authentification.Utilisateur,
+    query: GetOffresEngagementQuery
+  ): Promise<void> {
     await this.evenementService.creer(
-      Evenement.Code.OFFRE_SERVICE_CIVIQUE_RECHERCHEE,
+      estUneMissionDeServiceCivique(query.typeMission)
+        ? Evenement.Code.OFFRE_SERVICE_CIVIQUE_RECHERCHEE
+        : Evenement.Code.OFFRE_ENGAGEMENT_RECHERCHEE,
       utilisateur
     )
   }
+}
+
+export function estUneMissionDeServiceCivique(
+  typeMission: Offre.Engagement.TypeMission | undefined
+): boolean {
+  return (
+    !typeMission || typeMission === Offre.Engagement.TypeMission.SERVICE_CIVIQUE
+  )
 }

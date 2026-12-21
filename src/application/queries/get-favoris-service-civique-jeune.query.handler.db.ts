@@ -7,6 +7,7 @@ import { Result } from '../../building-blocks/types/result'
 import { Authentification } from '../../domain/authentification'
 import { TOUT_PROFIL_SAUF_INVITE } from '../../domain/profil'
 import { FavoriOffreEngagementSqlModel } from '../../infrastructure/sequelize/models/favori-offre-engagement.sql-model'
+import { Offre } from '../../domain/offre/offre'
 import { JeuneAuthorizer } from '../authorizers/jeune-authorizer'
 import { FavoriOffreServiceCiviqueQueryModel } from './query-models/service-civique.query-model'
 
@@ -29,7 +30,7 @@ export class GetFavorisServiceCiviqueJeuneQueryHandler extends QueryHandler<
     query: GetFavorisOffresEngagementJeuneQuery
   ): Promise<FavoriOffreServiceCiviqueQueryModel[]> {
     const favorisSql = await FavoriOffreEngagementSqlModel.findAll({
-      attributes: ['idOffre', 'dateCreation', 'dateCandidature'],
+      attributes: ['idOffre', 'typeMission', 'dateCreation', 'dateCandidature'],
       where: {
         idJeune: query.idJeune
       },
@@ -57,6 +58,9 @@ export function fromSqlToQueryModel(
   return favoriOffreEngagementSqlModels.map(favori => {
     return {
       id: favori.idOffre,
+      ...(favori.typeMission && {
+        typeMission: favori.typeMission as Offre.Engagement.TypeMission
+      }),
       dateCreation: DateService.fromJSDateToISOString(favori.dateCreation),
       dateCandidature: favori.dateCandidature
         ? DateService.fromJSDateToISOString(favori.dateCandidature)

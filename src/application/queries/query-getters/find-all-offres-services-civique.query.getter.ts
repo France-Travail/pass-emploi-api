@@ -1,5 +1,4 @@
 import { Injectable, Logger } from '@nestjs/common'
-import { ServiceCiviqueQueryModel } from 'src/application/queries/query-models/service-civique.query-model'
 import { URLSearchParams } from 'url'
 import { ErreurHttp } from '../../../building-blocks/types/domain-error'
 import { failure, Result, success } from '../../../building-blocks/types/result'
@@ -9,7 +8,8 @@ import {
   EngagementDto,
   OffreEngagementDto
 } from '../../../infrastructure/repositories/offre/offre-service-civique-http.repository.db'
-import { GetServicesCiviqueQuery } from '../get-offres-services-civique.query.handler'
+import { GetOffresEngagementQuery } from '../get-offres-engagement.query.handler'
+import { OffreEngagementQueryModel } from '../query-models/service-civique.query-model'
 
 const DEFAULT_PAGE = 1
 const DEFAULT_LIMIT = 50
@@ -23,10 +23,12 @@ export class FindAllOffresServicesCiviqueQueryGetter {
   }
 
   async handle(
-    query: GetServicesCiviqueQuery
-  ): Promise<Result<{ total: number; results: ServiceCiviqueQueryModel[] }>> {
+    query: GetOffresEngagementQuery
+  ): Promise<Result<{ total: number; results: OffreEngagementQueryModel[] }>> {
+    const typeMission =
+      query.typeMission ?? Offre.Engagement.TypeMission.SERVICE_CIVIQUE
     try {
-      const params = construireLesParams(query)
+      const params = construireLesParams(query, typeMission)
       const response = await this.engagementClient.get<EngagementDto>(
         'v0/mission/search',
         params
@@ -34,8 +36,11 @@ export class FindAllOffresServicesCiviqueQueryGetter {
 
       const queryModels = response.data.hits
         .filter(({ deleted }) => !deleted)
-        .map(dtoToServiceCiviqueQueryModel)
-      return success({ total: queryModels.length, results: queryModels })
+        .map(dto => dtoToOffreEngagementQueryModel(dto, typeMission))
+      return success({
+        total: response.data.total ?? queryModels.length,
+        results: queryModels
+      })
     } catch (e) {
       this.logger.error(e)
       if (e.response?.status >= 400 && e.response?.status < 500) {
@@ -51,17 +56,16 @@ export class FindAllOffresServicesCiviqueQueryGetter {
 }
 
 function construireLesParams(
-  criteres: GetServicesCiviqueQuery
+  criteres: GetOffresEngagementQuery,
+  typeMission: Offre.Engagement.TypeMission
 ): URLSearchParams {
   const limiteAvecDefault = criteres.limit || DEFAULT_LIMIT
   const pageAvecDefault = criteres.page || DEFAULT_PAGE
 
   const params = new URLSearchParams()
-  params.append('size', limiteAvecDefault.toString())
-  params.append(
-    'from',
-    (pageAvecDefault * limiteAvecDefault - limiteAvecDefault).toString()
-  )
+  params.append('type', Offre.Engagement.versTypeApiEngagement(typeMission))
+  params.append('limit', limiteAvecDefault.toString())
+  params.append('skip', ((pageAvecDefault - 1) * limiteAvecDefault).toString())
 
   if (criteres.lat) {
     params.append('lat', criteres.lat.toString())
@@ -84,17 +88,18 @@ function construireLesParams(
   if (criteres.domaine) {
     params.append('domain', criteres.domaine)
   }
-
-  params.append('publisher', Offre.ServiceCivique.Editeur.SERVICE_CIVIQUE)
-  params.append('sortBy', 'createdAt')
   return params
 }
 
-function dtoToServiceCiviqueQueryModel(
-  dto: OffreEngagementDto
-): ServiceCiviqueQueryModel {
+function dtoToOffreEngagementQueryModel(
+  dto: OffreEngagementDto,
+  typeMissionRecherche: Offre.Engagement.TypeMission
+): OffreEngagementQueryModel {
   return {
     id: dto._id,
+    typeMission:
+      Offre.Engagement.depuisTypeApiEngagement(dto.type) ??
+      typeMissionRecherche,
     titre: dto.title,
     dateDeDebut: dto.startAt,
     domaine: dto.domain,

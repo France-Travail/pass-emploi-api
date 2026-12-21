@@ -1,6 +1,12 @@
 import { ApiPropertyOptional } from '@nestjs/swagger'
 import { Transform } from 'class-transformer'
-import { IsDateString, IsNumber, IsOptional, IsString } from 'class-validator'
+import {
+  IsDateString,
+  IsEnum,
+  IsNumber,
+  IsOptional,
+  IsString
+} from 'class-validator'
 import { Offre } from '../../../domain/offre/offre'
 import {
   transformStringToFloat,
@@ -69,7 +75,25 @@ export class GetServicesCiviqueQueryParams implements GetServicesCiviqueQuery {
   domaine?: string
 }
 
+export class GetOffresEngagementQueryParams extends GetServicesCiviqueQueryParams {
+  @ApiPropertyOptional({
+    enum: Offre.Engagement.TypeMission,
+    default: Offre.Engagement.TypeMission.SERVICE_CIVIQUE
+  })
+  @IsOptional()
+  @IsEnum(Offre.Engagement.TypeMission)
+  typeMission?: Offre.Engagement.TypeMission
+}
+
 export class ServicesCiviqueCriteresBody implements GetServicesCiviqueQuery {
+  @ApiPropertyOptional({
+    enum: Offre.Engagement.TypeMission,
+    description: 'Absent : service civique'
+  })
+  @IsOptional()
+  @IsEnum(Offre.Engagement.TypeMission)
+  typeMission?: Offre.Engagement.TypeMission
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsNumber()

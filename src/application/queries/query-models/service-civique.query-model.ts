@@ -45,6 +45,9 @@ export class FavoriOffreServiceCiviqueQueryModel {
   @ApiProperty()
   id: string
 
+  @ApiPropertyOptional({ enum: Offre.Engagement.TypeMission })
+  typeMission?: Offre.Engagement.TypeMission
+
   @ApiProperty({
     format: 'date-time'
   })
@@ -63,6 +66,19 @@ export class ServicesCiviqueQueryModel {
 
   @ApiProperty({ type: ServiceCiviqueQueryModel, isArray: true })
   results: ServiceCiviqueQueryModel[]
+}
+
+export class OffreEngagementQueryModel extends ServiceCiviqueQueryModel {
+  @ApiProperty({ enum: Offre.Engagement.TypeMission })
+  typeMission: Offre.Engagement.TypeMission
+}
+
+export class OffresEngagementQueryModel {
+  @ApiProperty({ type: Pagination })
+  pagination: Pagination
+
+  @ApiProperty({ type: OffreEngagementQueryModel, isArray: true })
+  results: OffreEngagementQueryModel[]
 }
 
 export class DetailServiceCiviqueQueryModel {
@@ -113,4 +129,12 @@ export class DetailServiceCiviqueQueryModel {
 
   @ApiPropertyOptional()
   descriptionOrganisation?: string
+}
+
+export class DetailOffreEngagementQueryModel extends DetailServiceCiviqueQueryModel {
+  @ApiProperty()
+  id: string
+
+  @ApiPropertyOptional({ enum: Offre.Engagement.TypeMission })
+  typeMission?: Offre.Engagement.TypeMission
 }

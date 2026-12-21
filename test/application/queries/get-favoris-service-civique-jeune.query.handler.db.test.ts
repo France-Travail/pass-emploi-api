@@ -86,6 +86,29 @@ describe('GetFavorisServiceCiviqueJeuneQueryHandler', () => {
         }
       ])
     })
+
+    it("renvoie le type de mission d'un favori d'engagement", async () => {
+      // Given
+      const unJeune = unJeuneDto()
+      const conseillerDto = unConseillerDto()
+      await ConseillerSqlModel.creer(conseillerDto)
+      await JeuneSqlModel.creer({ ...unJeune, idConseiller: conseillerDto.id })
+      await FavoriOffreEngagementSqlModel.create(
+        unFavoriOffreEngagement({
+          idJeune: unJeune.id,
+          idOffre: '456',
+          typeMission: 'benevolat'
+        })
+      )
+
+      // When
+      const result = await getFavorisServiceCiviqueJeuneQueryHandler.handle({
+        idJeune: unJeune.id
+      })
+
+      // Then
+      expect(result[0]).to.deep.include({ id: '456', typeMission: 'benevolat' })
+    })
   })
 
   describe('profilsAutorises', () => {

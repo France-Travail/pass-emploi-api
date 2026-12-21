@@ -142,8 +142,34 @@ describe('OffreServiceCiviqueHttpSqlRepository', () => {
         idOffre: 'unId',
         organisation: 'orga de ouf',
         titre: 'unTitre',
-        ville: 'paris'
+        ville: 'paris',
+        typeMission: null
       })
+    })
+
+    it('sauvegarde le type de mission', async () => {
+      // Given
+      await ConseillerSqlModel.creer(unConseillerDto({ id: 'ZIDANE' }))
+      await JeuneSqlModel.creer(
+        unJeuneDto({
+          id: 'ABCDE',
+          idConseiller: 'ZIDANE'
+        })
+      )
+
+      // When
+      await offreServiceCiviqueHttpSqlRepository.save({
+        idBeneficiaire: 'ABCDE',
+        offre: {
+          ...uneOffreServiceCivique(),
+          typeMission: Offre.Engagement.TypeMission.BENEVOLAT
+        },
+        dateCreation: now
+      })
+
+      // Then
+      const favori = await FavoriOffreEngagementSqlModel.findOne()
+      expect(favori?.typeMission).to.equal('benevolat')
     })
 
     it('modifie un favori', async () => {
