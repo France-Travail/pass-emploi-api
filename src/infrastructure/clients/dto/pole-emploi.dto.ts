@@ -265,6 +265,20 @@ export interface MetierRomeApiDto {
   appellations: Array<{ code: string; libelle: string }>
 }
 
+export interface FicheMetierRomeDto {
+  code: string
+  libelle: string
+  definition?: string
+  accesEmploi?: string
+  riasecMajeur?: string
+  obsolete: boolean
+  centresInteretsLies?: Array<{
+    principal: boolean
+    centreInteret: { code: string; libelle: string }
+  }>
+  contextesTravail?: Array<{ categorie: string; libelle: string }>
+}
+
 export interface DocumentPoleEmploiDto {
   titre: string
   nomFichier: string

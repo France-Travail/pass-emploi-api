@@ -114,6 +114,7 @@ export namespace Planificateur {
     NOTIFIER_NOUVELLE_ACTUALITE_MILO = 'NOTIFIER_NOUVELLE_ACTUALITE_MILO',
     NOTIFIER_NOUVELLES_IMMERSIONS = 'NOTIFIER_NOUVELLES_IMMERSIONS',
     MAJ_REFERENTIEL_ROME = 'MAJ_REFERENTIEL_ROME',
+    MAJ_REFERENTIEL_ROME_FICHES_METIER = 'MAJ_REFERENTIEL_ROME_FICHES_METIER',
     RECONCILIER_AGENCES_FT = 'RECONCILIER_AGENCES_FT',
     MAJ_REFERENTIEL_AGENCES_FT = 'MAJ_REFERENTIEL_AGENCES_FT',
     MAJ_REFERENTIEL_PLAN_ACTION = 'MAJ_REFERENTIEL_PLAN_ACTION',
@@ -172,6 +173,8 @@ export namespace Planificateur {
   export interface JobDeconnecterJeunesDispositif extends ContenuJobParLots {
     dispositif: Profil.Dispositif
   }
+
+  export type JobMajReferentielRomeFichesMetier = ContenuJobParLots
 
   export interface JobNettoyerArchivesJeunes extends ContenuJobParLots {
     idPopulation?: string
@@ -341,6 +344,12 @@ export const listeCronJobs: Planificateur.CronJob[] = [
     type: Planificateur.JobType.MAJ_REFERENTIEL_ROME,
     expression: '0 3 1 * *',
     description: 'Le 1er de chaque mois à 3h. Mise à jour du référentiel ROME.'
+  },
+  {
+    type: Planificateur.JobType.MAJ_REFERENTIEL_ROME_FICHES_METIER,
+    expression: '30 3 * * 0',
+    description:
+      "Le dimanche à 3h30. Mise à jour des fiches métier ROME du module d'orientation."
   },
   {
     type: Planificateur.JobType.MAJ_REFERENTIEL_AGENCES_FT,

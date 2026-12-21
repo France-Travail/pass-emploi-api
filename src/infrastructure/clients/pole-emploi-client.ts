@@ -31,10 +31,14 @@ import { ExternalApiLoggerService } from '../../utils/external-api-logger.servic
 import {
   AgenceFTDto,
   DemarcheIADto,
+  FicheMetierRomeDto,
   MetierRomeApiDto
 } from './dto/pole-emploi.dto'
 import { ExternalApiClient } from './external-api-client'
 import { handleAxiosError } from './utils/axios-error-handler'
+
+const CHAMPS_FICHE_METIER_ROME =
+  'code,libelle,definition,accesEmploi,riasecMajeur,obsolete,centresInteretsLies(principal,centreInteret(code,libelle)),contextesTravail(categorie,libelle)'
 
 @Injectable()
 export class PoleEmploiClient extends ExternalApiClient {
@@ -224,6 +228,46 @@ export class PoleEmploiClient extends ExternalApiClient {
       return success(result.data.data ?? [])
     } catch (e) {
       return handleAxiosError(e, 'La récupération des métiers ROME a échoué')
+    }
+  }
+
+  async getCodesMetiersRome(): Promise<Result<string[]>> {
+    try {
+      const result = await this.getWithRetry<Array<{ code: string }>>(
+        'rome-metiers/v1/metiers/metier',
+        new URLSearchParams({ champs: 'code' })
+      )
+      if (isFailure(result)) return result
+      return success((result.data.data ?? []).map(metier => metier.code))
+    } catch (e) {
+      return handleAxiosError(
+        e,
+        'La récupération des codes des métiers ROME a échoué'
+      )
+    }
+  }
+
+  async getFicheMetierRome(
+    codeRome: string
+  ): Promise<Result<FicheMetierRomeDto>> {
+    try {
+      const result = await this.getWithRetry<FicheMetierRomeDto>(
+        `rome-metiers/v1/metiers/metier/${encodeURIComponent(codeRome)}`,
+        new URLSearchParams({ champs: CHAMPS_FICHE_METIER_ROME })
+      )
+      if (isFailure(result)) {
+        const estIntrouvable =
+          result.error instanceof ErreurHttp && result.error.statusCode === 404
+        return estIntrouvable
+          ? failure(new NonTrouveError('FicheMetierRome', codeRome))
+          : result
+      }
+      return success(result.data.data)
+    } catch (e) {
+      return handleAxiosError(
+        e,
+        `La récupération de la fiche métier ROME ${codeRome} a échoué`
+      )
     }
   }
 
