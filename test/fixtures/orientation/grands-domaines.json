@@ -1,0 +1,16 @@
+[
+  {"code":"A","libelle":"Agriculture et Pêche, Espaces naturels et Espaces verts, Soins aux animaux","source":"api-recette"},
+  {"code":"B","libelle":"Arts et Façonnage d'ouvrages d'art","source":"sources-tierces-a-confirmer"},
+  {"code":"C","libelle":"Banque, Assurance, Immobilier","source":"sources-tierces-a-confirmer"},
+  {"code":"D","libelle":"Commerce, Vente et Grande distribution","source":"sources-tierces-a-confirmer"},
+  {"code":"E","libelle":"Communication, Média et Multimédia","source":"sources-tierces-a-confirmer"},
+  {"code":"F","libelle":"Construction, Bâtiment et Travaux publics","source":"sources-tierces-a-confirmer"},
+  {"code":"G","libelle":"Hôtellerie-Restauration, Tourisme, Loisirs et Animation","source":"sources-tierces-a-confirmer"},
+  {"code":"H","libelle":"Industrie","source":"sources-tierces-a-confirmer"},
+  {"code":"I","libelle":"Installation et maintenance","source":"sources-tierces-a-confirmer"},
+  {"code":"J","libelle":"Santé","source":"sources-tierces-a-confirmer"},
+  {"code":"K","libelle":"Services à la personne et à la collectivité","source":"sources-tierces-a-confirmer"},
+  {"code":"L","libelle":"Spectacle","source":"sources-tierces-a-confirmer"},
+  {"code":"M","libelle":"Support à l'entreprise","source":"sources-tierces-a-confirmer"},
+  {"code":"N","libelle":"Transport et Logistique","source":"sources-tierces-a-confirmer"}
+]

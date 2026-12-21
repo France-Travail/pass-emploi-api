@@ -581,6 +581,22 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@cucumber/gherkin@npm:^43.1.2":
+  version: 43.1.2
+  resolution: "@cucumber/gherkin@npm:43.1.2"
+  dependencies:
+    "@cucumber/messages": "npm:>=34.0.0 <36"
+  checksum: 10/d0f46df22ad8bf392fd17e7e94e63748b91818663fcad3353741e2227912ec912a742eae2dc311f5834c617f7896d94501a0a5d45d04a75b1a1901d6be52cb7a
+  languageName: node
+  linkType: hard
+
+"@cucumber/messages@npm:>=34.0.0 <36, @cucumber/messages@npm:^35.0.0":
+  version: 35.0.0
+  resolution: "@cucumber/messages@npm:35.0.0"
+  checksum: 10/2733a6b23ca269c1838b8640481c98b094b0dc68318ae27dd6b842fca89159e860a36a524af0e597a5205527674da0b89d3ca0034ebf825e55cdb0e77ffe1866
+  languageName: node
+  linkType: hard
+
 "@dual-bundle/import-meta-resolve@npm:^4.2.1":
   version: 4.2.1
   resolution: "@dual-bundle/import-meta-resolve@npm:4.2.1"
@@ -7707,6 +7723,8 @@ __metadata:
   dependencies:
     "@aws-sdk/client-s3": "npm:^3.1179.0"
     "@aws-sdk/s3-request-presigner": "npm:^3.1179.0"
+    "@cucumber/gherkin": "npm:^43.1.2"
+    "@cucumber/messages": "npm:^35.0.0"
     "@nestjs/axios": "npm:^4.0.1"
     "@nestjs/cli": "npm:^11.0.24"
     "@nestjs/common": "npm:11.2.1"
