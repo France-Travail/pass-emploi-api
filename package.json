@@ -221,7 +221,7 @@
     "file": "test/utils/database-for-testing.ts"
   },
   "lint-staged": {
-    "*.ts": "yarn lint:fix"
+    "*.ts": "eslint --fix --cache"
   },
   "packageManager": "yarn@4.9.2",
   "comments": {
