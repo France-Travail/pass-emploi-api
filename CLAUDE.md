@@ -89,7 +89,9 @@ Prettier et ESLint font foi (`.prettierrc`, config ESLint). Points non évidents
 ## Exécution
 
 Modes exclusifs : `IS_WEB=true` (HTTP), `IS_WORKER=true` (jobs Bull), `TASK_NAME=xxx` (one-off).
-Post-deploy : `yarn tasks:initialiser-les-crons`.
+Lancer une tâche : `TASK_NAME=<NOM> yarn tasks:run` (Scalingo : `scalingo --app <app> run -e TASK_NAME=<NOM> yarn tasks:run`) ;
+elle enfile le job dans le worker. Un nouveau job n'a donc pas de script à ajouter dans `package.json`.
+Post-deploy : `TASK_NAME=INIT_CRONS yarn tasks:run`.
 
 Dev local : `yarn start` (`.environment` tel quel), `yarn start:local` (DB Docker, connect staging),
 `yarn start:staging` (DB staging via tunnel Scalingo) ; variantes `yarn watch[:db-local|:staging]`.

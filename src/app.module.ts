@@ -181,6 +181,8 @@ import { EnvoyerEmailsMessagesConseillersJobHandler } from './application/jobs/e
 import { FakeJobHandler } from './application/jobs/fake.job.handler'
 import { MajCodesEvenementsJobHandler } from './application/jobs/maj-codes-evenements.job.handler'
 import { MajReferentielRomeJobHandler } from './application/jobs/maj-referentiel-rome.job.handler.db'
+import { MajReferentielRomeFichesMetierJobHandler } from './application/jobs/maj-referentiel-rome-fiches-metier.job.handler.db'
+import { CodesCentresInteretRequisToken } from './domain/orientation/centres-interet-requis'
 import { ReconcilierAgencesFTJobHandler } from './application/jobs/reconcilier-agences-ft.job.handler.db'
 import { MajReferentielAgencesFTJobHandler } from './application/jobs/maj-referentiel-agences-ft.job.handler.db'
 import { MajReferentielPlanActionJobHandler } from './application/jobs/maj-referentiel-plan-action.job.handler.db'
@@ -614,6 +616,12 @@ export const buildModuleMetadata = (): ModuleMetadata => ({
     {
       provide: ReferentielPlanActionRepositoryToken,
       useClass: ReferentielPlanActionSqlRepository
+    },
+    {
+      provide: CodesCentresInteretRequisToken,
+      // TODO: dériver ces codes de la constante des pastilles dès qu'elle existe ; tant que la liste
+      // est vide, le contrôle d'import ne vérifie rien.
+      useValue: []
     },
     {
       provide: PlanActionRepositoryToken,
@@ -1120,6 +1128,7 @@ export const JobHandlerProviders = [
   NotifierNouvelleActualiteMiloJobHandler,
   NotifierNouvellesImmersionsJobHandler,
   MajReferentielRomeJobHandler,
+  MajReferentielRomeFichesMetierJobHandler,
   ReconcilierAgencesFTJobHandler,
   MajReferentielAgencesFTJobHandler,
   ArchiverJeunesMigrationJobHandler,

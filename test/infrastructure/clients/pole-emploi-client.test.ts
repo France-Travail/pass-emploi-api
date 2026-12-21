@@ -1,7 +1,10 @@
 import axios from 'axios'
 import { DateTime } from 'luxon'
 import * as nock from 'nock'
-import { ErreurHttp } from 'src/building-blocks/types/domain-error'
+import {
+  ErreurHttp,
+  NonTrouveError
+} from 'src/building-blocks/types/domain-error'
 import {
   failure,
   isFailure,
@@ -458,6 +461,158 @@ describe('PoleEmploiClient', () => {
 
       // Then
       expect(evenementEmploi).to.deep.equal(success({ id: 123 }))
+    })
+  })
+
+  describe('getCodesMetiersRome', () => {
+    beforeEach(() => {
+      poleEmploiClient.inMemoryToken = {
+        token: 'test-token',
+        tokenDate: uneDatetimeDeMaintenant.minus({ minutes: 20 })
+      }
+    })
+
+    it('demande uniquement le code et renvoie les codes de la liste', async () => {
+      // Given
+      nock('https://api.peio.pe-qvr.fr/partenaire')
+        .get('/rome-metiers/v1/metiers/metier')
+        .query({ champs: 'code' })
+        .reply(200, [
+          { code: 'M1833', libelle: 'Ingénieur sécurité web' },
+          { code: 'A1101', libelle: 'Conducteur d’engins agricoles' }
+        ])
+
+      // When
+      const result = await poleEmploiClient.getCodesMetiersRome()
+
+      // Then
+      expect(result).to.deep.equal(success(['M1833', 'A1101']))
+    })
+
+    it("remonte un échec quand l'API refuse la requête", async () => {
+      // Given
+      nock('https://api.peio.pe-qvr.fr/partenaire')
+        .get('/rome-metiers/v1/metiers/metier')
+        .query({ champs: 'code' })
+        .reply(403)
+
+      // When
+      const result = await poleEmploiClient.getCodesMetiersRome()
+
+      // Then
+      expect(isFailure(result)).to.equal(true)
+    })
+
+    it("lève une erreur quand l'API est en panne", async () => {
+      // Given
+      nock('https://api.peio.pe-qvr.fr/partenaire')
+        .get('/rome-metiers/v1/metiers/metier')
+        .query({ champs: 'code' })
+        .reply(500)
+
+      // When
+      const promise = poleEmploiClient.getCodesMetiersRome()
+
+      // Then
+      await expect(promise).to.be.rejectedWith(Error)
+    })
+  })
+
+  describe('getFicheMetierRome', () => {
+    const champsFicheMetier =
+      'code,libelle,definition,accesEmploi,riasecMajeur,obsolete,centresInteretsLies(principal,centreInteret(code,libelle)),contextesTravail(categorie,libelle)'
+    const ficheA1101 = {
+      accesEmploi: 'Cet emploi est accessible sans diplôme particulier. ',
+      centresInteretsLies: [
+        {
+          centreInteret: {
+            code: '9',
+            libelle: "J'aime être au contact de la nature"
+          },
+          principal: true
+        },
+        {
+          centreInteret: { code: '13', libelle: "J'aime l'activité physique" },
+          principal: false
+        }
+      ],
+      code: 'A1101',
+      contextesTravail: [
+        { categorie: 'CONDITIONS_TRAVAIL', libelle: 'En extérieur' }
+      ],
+      definition: 'Réalise des travaux agricoles mécanisés. \\nAménage.',
+      libelle: "Conducteur / Conductrice d'engins agricoles",
+      obsolete: false,
+      riasecMajeur: 'R'
+    }
+
+    beforeEach(() => {
+      poleEmploiClient.inMemoryToken = {
+        token: 'test-token',
+        tokenDate: uneDatetimeDeMaintenant.minus({ minutes: 20 })
+      }
+    })
+
+    it('demande les champs de la fiche et renvoie la fiche', async () => {
+      // Given
+      nock('https://api.peio.pe-qvr.fr/partenaire')
+        .get('/rome-metiers/v1/metiers/metier/A1101')
+        .query({ champs: champsFicheMetier })
+        .reply(200, ficheA1101)
+
+      // When
+      const result = await poleEmploiClient.getFicheMetierRome('A1101')
+
+      // Then
+      expect(result).to.deep.equal(success(ficheA1101))
+    })
+
+    it("renvoie NonTrouveError quand le code n'existe pas", async () => {
+      // Given
+      nock('https://api.peio.pe-qvr.fr/partenaire')
+        .get('/rome-metiers/v1/metiers/metier/Z9999')
+        .query({ champs: champsFicheMetier })
+        .reply(404)
+
+      // When
+      const result = await poleEmploiClient.getFicheMetierRome('Z9999')
+
+      // Then
+      expect(result).to.deep.equal(
+        failure(new NonTrouveError('FicheMetierRome', 'Z9999'))
+      )
+    })
+
+    it('renvoie une ErreurHttp quand ce n’est pas un 404', async () => {
+      // Given
+      nock('https://api.peio.pe-qvr.fr/partenaire')
+        .get('/rome-metiers/v1/metiers/metier/A1101')
+        .query({ champs: champsFicheMetier })
+        .reply(403)
+
+      // When
+      const result = await poleEmploiClient.getFicheMetierRome('A1101')
+
+      // Then
+      expect(isFailure(result)).to.equal(true)
+      if (isFailure(result)) {
+        expect(result.error).to.be.instanceOf(ErreurHttp)
+        expect((result.error as ErreurHttp).statusCode).to.equal(403)
+      }
+    })
+
+    it("lève une erreur quand l'API est en panne", async () => {
+      // Given
+      nock('https://api.peio.pe-qvr.fr/partenaire')
+        .get('/rome-metiers/v1/metiers/metier/A1101')
+        .query({ champs: champsFicheMetier })
+        .reply(500)
+
+      // When
+      const promise = poleEmploiClient.getFicheMetierRome('A1101')
+
+      // Then
+      await expect(promise).to.be.rejectedWith(Error)
     })
   })
 
