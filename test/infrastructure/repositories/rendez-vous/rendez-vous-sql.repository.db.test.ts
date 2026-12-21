@@ -267,6 +267,46 @@ describe('RendezVousRepositorySql', () => {
     })
   })
 
+  describe('getAllAVenirDuJeune', () => {
+    it('retourne les rendez-vous à venir du jeune avec tous leurs participants', async () => {
+      // Given
+      const unRendezVousPasse = unRendezVousDto({
+        date: maintenant.minus({ days: 2 }).toJSDate()
+      })
+      const unRendezVousPartage = unRendezVousDto({
+        date: maintenant.plus({ days: 2 }).toJSDate()
+      })
+      const unRendezVousDUnAutreJeune = unRendezVousDto({
+        date: maintenant.plus({ days: 3 }).toJSDate()
+      })
+      await RendezVousSqlModel.bulkCreate([
+        unRendezVousPasse,
+        unRendezVousPartage,
+        unRendezVousDUnAutreJeune
+      ])
+      await RendezVousJeuneAssociationSqlModel.bulkCreate([
+        { idRendezVous: unRendezVousPasse.id, idJeune: jeune.id },
+        { idRendezVous: unRendezVousPartage.id, idJeune: jeune.id },
+        { idRendezVous: unRendezVousPartage.id, idJeune: unAutreJeune.id },
+        { idRendezVous: unRendezVousDUnAutreJeune.id, idJeune: unAutreJeune.id }
+      ])
+
+      // When
+      const rendezVous = await rendezVousRepositorySql.getAllAVenirDuJeune(
+        jeune.id
+      )
+
+      // Then
+      expect(rendezVous.map(({ id }) => id)).to.deep.equal([
+        unRendezVousPartage.id
+      ])
+      expect(rendezVous[0].jeunes.map(({ id }) => id)).to.have.members([
+        jeune.id,
+        unAutreJeune.id
+      ])
+    })
+  })
+
   describe('delete', () => {
     describe('quand le rdv existe', () => {
       it("supprime l'association et le rdv", async () => {

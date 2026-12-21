@@ -132,6 +132,33 @@ describe('GetJeuneHomeAgendaQueryHandler', () => {
       })
     })
 
+    describe("quand le jeune n'a plus de conseiller", () => {
+      it('renvoie son agenda', async () => {
+        // Given
+        await JeuneSqlModel.update(
+          { idConseiller: null },
+          { where: { id: jeuneDto.id } }
+        )
+
+        // When
+        const result = await handler.handle(homeQuery, utilisateurJeune)
+
+        // Then
+        expect(result).to.deep.equal(
+          success({
+            actions: [],
+            rendezVous: [],
+            sessionsMilo: [],
+            metadata: {
+              actionsEnRetard: 0,
+              dateDeDebut: new Date('2022-08-08T00:00:00.000Z'),
+              dateDeFin: new Date('2022-08-21T23:59:59.999Z')
+            }
+          })
+        )
+      })
+    })
+
     it("doit retourner les événements bornés entre lundi dernier minuit et lundi en huit minuit, d'après la locale utilisateur", async () => {
       // Given
       const aujourdhuiMercredi = '2022-08-17T00:00:00-07:00'

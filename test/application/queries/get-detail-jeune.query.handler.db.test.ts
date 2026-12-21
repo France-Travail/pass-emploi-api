@@ -71,6 +71,29 @@ describe('GetDetailJeuneQueryHandler', () => {
         )
       })
     })
+    describe("quand le jeune n'a plus de conseiller", () => {
+      it('retourne le jeune sans conseiller', async () => {
+        // Given
+        const idJeune = '1'
+        await JeuneSqlModel.creer(
+          unJeuneDto({
+            id: idJeune,
+            idConseiller: undefined,
+            structure: Core.Structure.FT_ESPACE_CANDIDAT
+          })
+        )
+
+        // When
+        const result = await getDetailJeuneQueryHandler.handle({ idJeune })
+
+        // Then
+        expect(result._isSuccess).to.be.true()
+        if (isSuccess(result)) {
+          expect(result.data.id).to.equal(idJeune)
+          expect(result.data.conseiller).to.be.undefined()
+        }
+      })
+    })
     describe("quand il n'y a pas eu de transfert", () => {
       const idJeune = '1'
       const idConseiller = '1'

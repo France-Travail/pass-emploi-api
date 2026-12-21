@@ -707,7 +707,8 @@ export class DesarchivageJeuneService {
       notificationsRendezVousSessions: true,
       notificationsRappelActions: true,
       notificationsActualitesMilo: true,
-      peutVoirLeComptageDesHeures: null
+      peutVoirLeComptageDesHeures: null,
+      creeSansConseiller: false
     }
   }
 

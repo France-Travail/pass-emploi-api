@@ -100,6 +100,22 @@ export class RendezVousRepositorySql implements RendezVous.Repository {
     return rendezVousSql.map(toRendezVous)
   }
 
+  async getAllAVenirDuJeune(idJeune: string): Promise<RendezVous[]> {
+    const rendezVousSql = await RendezVousSqlModel.findAll({
+      include: [{ model: JeuneSqlModel, include: [ConseillerSqlModel] }],
+      where: {
+        date: { [Op.gte]: this.dateService.nowJs() },
+        id: {
+          [Op.in]: this.sequelize.literal(
+            '(SELECT id_rendez_vous FROM rendez_vous_jeune_association WHERE id_jeune = :idJeune)'
+          )
+        }
+      },
+      replacements: { idJeune }
+    })
+    return rendezVousSql.map(toRendezVous)
+  }
+
   async getAndIncrementRendezVousIcsSequence(
     idRendezVous: string
   ): Promise<number | undefined> {

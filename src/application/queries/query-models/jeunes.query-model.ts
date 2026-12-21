@@ -144,8 +144,8 @@ export class DetailJeuneQueryModel {
   @ApiProperty()
   isReaffectationTemporaire: boolean
 
-  @ApiProperty()
-  conseiller: ConseillerJeuneQueryModel
+  @ApiProperty({ required: false })
+  conseiller?: ConseillerJeuneQueryModel
 
   @ApiProperty({ required: false })
   situations?: SituationQueryModel[]
