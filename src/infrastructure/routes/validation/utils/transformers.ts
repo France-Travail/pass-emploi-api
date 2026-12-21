@@ -35,6 +35,12 @@ export function transformStringToInteger(
   return params.obj[key] ? params.obj[key] : undefined
 }
 
+export function transformChaineVideEnUndefined(
+  params: TransformFnParams
+): string | undefined {
+  return params.value === '' ? undefined : params.value
+}
+
 export function transformStringToFloat(
   params: TransformFnParams,
   key: string

@@ -18,7 +18,8 @@ import {
   CodeTypeRendezVous,
   RendezVous
 } from '../../../domain/rendez-vous/rendez-vous'
-import { Type } from 'class-transformer'
+import { Transform, Type } from 'class-transformer'
+import { transformChaineVideEnUndefined } from './utils/transformers'
 
 export class CreateRendezVousPayload {
   @ApiPropertyOptional()
@@ -39,9 +40,9 @@ export class CreateRendezVousPayload {
   duration: number
 
   @ApiPropertyOptional()
+  @Transform(transformChaineVideEnUndefined)
   @IsOptional()
   @IsString()
-  @IsNotEmpty()
   @MaxLength(1024)
   modality?: string
 
@@ -75,16 +76,16 @@ export class CreateRendezVousPayload {
   precision?: string
 
   @ApiPropertyOptional()
+  @Transform(transformChaineVideEnUndefined)
   @IsString()
   @IsOptional()
-  @IsNotEmpty()
   @MaxLength(250)
   adresse?: string
 
   @ApiPropertyOptional()
+  @Transform(transformChaineVideEnUndefined)
   @IsOptional()
   @IsString()
-  @IsNotEmpty()
   @MaxLength(250)
   organisme?: string
 
@@ -140,18 +141,21 @@ export class UpdateRendezVousPayload {
   duration: number
 
   @ApiPropertyOptional()
+  @Transform(transformChaineVideEnUndefined)
   @IsOptional()
   @IsString()
   @MaxLength(1024)
   modality?: string
 
   @ApiPropertyOptional()
+  @Transform(transformChaineVideEnUndefined)
   @IsOptional()
   @IsString()
   @MaxLength(250)
   adresse?: string
 
   @ApiPropertyOptional()
+  @Transform(transformChaineVideEnUndefined)
   @IsOptional()
   @IsString()
   @MaxLength(250)
