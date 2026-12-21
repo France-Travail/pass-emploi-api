@@ -17,7 +17,8 @@ export default [
       'node_modules/**',
       'scripts/node_modules/**',
       'coverage/**',
-      '.nyc_output/**'
+      '.nyc_output/**',
+      '.claude/worktrees/**'
     ]
   },
   // typescript-eslint recommended en flat config (parser + plugin inclus)
