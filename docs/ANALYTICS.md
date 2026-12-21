@@ -95,7 +95,7 @@ L'historique de `evenement_engagement`, ses copies annuelles et les vues `analyt
 ne vivent qu'en analytics : ils se reprennent une fois, **en place et sans recalcul**, avec
 [scripts/analytics/migrer-historique-vers-profil.sql](../scripts/analytics/migrer-historique-vers-profil.sql),
 puis un run du job 2 (`TASK_NAME=ENRICHIR_EVENEMENTS_ANALYTICS`) qui reconstruit
-`evenement_engagement_jeune`, et enfin `yarn tasks:initialiser-la-vue-demarches-ia` qui
+`evenement_engagement_jeune`, et enfin `TASK_NAME=INITIALISER_LA_VUE_DEMARCHES_IA yarn tasks:run` qui
 recalcule la vue démarches IA avec sa règle avant / après généralisation. Ne pas relancer
 `initialiser-les-vues` pour cette reprise : l'ancienne structure encodait déjà le dispositif,
 la conversion ligne à ligne donne le même résultat qu'un recalcul, et un recalcul de la vue
@@ -135,8 +135,8 @@ vérifier le `SuiviJob` du dump avant de faire confiance à la suite.
 | --- | --- | --- |
 | Job 1 échoue (chargement EE) | Job 2 (et job 3 le lundi) non enfilés | Relancer via `TASK_NAME=CHARGER_EVENEMENTS_ANALYTICS` ; chargement **incrémental**, un run ultérieur rattrape les EE manquants |
 | Job 2 échoue un **lundi** | Job 3 non enfilé | Relancer via `TASK_NAME=ENRICHIR_EVENEMENTS_ANALYTICS` ; les lignes restent avec `semaine is null` jusqu'à un enrichissement réussi, puis enfiler / relancer les vues si besoin |
-| Job 0bis échoue (populations) | Les trois tables `analytics_population_membres` / `analytics_communications` / `analytics_communication_destinataires` gardent le contenu de la veille (rebuild transactionnel) | Relancer via `yarn tasks:charger-populations` |
-| Job 3 manqué / échoué (vues) | Vues `analytics_*` non mises à jour pour la semaine | Relancer via `TASK_NAME=CHARGER_LES_VUES_ANALYTICS` (semaine précédente), ou `yarn tasks:initialiser-les-vues` / variante dernière année pour un recalcul large |
+| Job 0bis échoue (populations) | Les trois tables `analytics_population_membres` / `analytics_communications` / `analytics_communication_destinataires` gardent le contenu de la veille (rebuild transactionnel) | Relancer via `TASK_NAME=CHARGER_POPULATIONS_ANALYTICS yarn tasks:run` |
+| Job 3 manqué / échoué (vues) | Vues `analytics_*` non mises à jour pour la semaine | Relancer via `TASK_NAME=CHARGER_LES_VUES_ANALYTICS` (semaine précédente), ou `TASK_NAME=INITIALISER_LES_VUES yarn tasks:run` / variante dernière année pour un recalcul large |
 
 Le run quotidien suivant repart du cron (job 0) : utile pour rattraper les EE, mais **ne
 recalcule pas** automatiquement une semaine de vues déjà manquée (job 3 = lundi uniquement).
@@ -210,14 +210,14 @@ Côté Metabase, **ne jamais recalculer un statut avec `now()`** : filtrer sur l
 
 **Rafraîchir avant l'heure.** Le job lit les tables **dumpées** ; pour voir l'effet d'une
 population, communication ou déploiement modifié dans la journée, il faut d'abord
-rafraîchir ces tables. Une `tasks:*` **enfile** le job dans le worker (rien ne s'exécute dans
+rafraîchir ces tables. Une tâche (`yarn tasks:run`) **enfile** le job dans le worker (rien ne s'exécute dans
 le terminal) ; suivre l'avancement dans les `SuiviJob`.
 
 | Besoin | Commande | Durée | Ce qui est rafraîchi |
 | --- | --- | --- | --- |
-| Voir l'effet d'une population / communication / déploiement | `scalingo --app pass-emploi-api-prod run yarn tasks:dump-analytics-populations` | secondes | les 9 tables de populations (`population*`, `communication*`, `deploiement`, `fonctionnalite`) et les vues `appartenance_population_*`, puis 0bis enfilé automatiquement. Conseillers, jeunes, agences restent à J-1 |
-| Tout à jour, y compris agences / structures des conseillers | `scalingo --app pass-emploi-api-prod run yarn tasks:dump-analytics` | > 20 min, dashboards incohérents pendant la restauration | toute la base, puis 0bis (et le job 1) enfilés |
-| Recalculer sans re-dumper (code du job changé) | `scalingo --app pass-emploi-api-prod run yarn tasks:charger-populations` | secondes | rien : recalcul sur l'existant |
+| Voir l'effet d'une population / communication / déploiement | `scalingo --app pass-emploi-api-prod run -e TASK_NAME=DUMP_POPULATIONS_ANALYTICS yarn tasks:run` | secondes | les 9 tables de populations (`population*`, `communication*`, `deploiement`, `fonctionnalite`) et les vues `appartenance_population_*`, puis 0bis enfilé automatiquement. Conseillers, jeunes, agences restent à J-1 |
+| Tout à jour, y compris agences / structures des conseillers | `scalingo --app pass-emploi-api-prod run -e TASK_NAME=DUMP_ANALYTICS yarn tasks:run` | > 20 min, dashboards incohérents pendant la restauration | toute la base, puis 0bis (et le job 1) enfilés |
+| Recalculer sans re-dumper (code du job changé) | `scalingo --app pass-emploi-api-prod run -e TASK_NAME=CHARGER_POPULATIONS_ANALYTICS yarn tasks:run` | secondes | rien : recalcul sur l'existant |
 
 Le dump partiel est possible parce que les tables de populations ne sont référencées que par
 d'autres tables de populations (`communication_envoi` → `communication`, d'où sa présence dans la
@@ -284,7 +284,7 @@ généralisation des démarches IA (`DATE_GENERALISATION_DEMARCHES_IA`, 2026-04-
 bêta-testeurs comptent : bénéficiaires des conseillers porteurs du feature flip `DEMARCHES_IA`,
 bénéficiaires transférés depuis ces conseillers, et bénéficiaires ayant utilisé une
 fonctionnalité IA dans la semaine. Depuis, tous les bénéficiaires sans exception.
-Recalcul de cette seule vue sur tout l'historique : `yarn tasks:initialiser-la-vue-demarches-ia`.
+Recalcul de cette seule vue sur tout l'historique : `TASK_NAME=INITIALISER_LA_VUE_DEMARCHES_IA yarn tasks:run`.
 
 **_analytics_fonctionnalites_migration_**
 Même chose que **_analytics_fonctionnalites_** (mêmes mailles et indicateurs), filtré sur les
@@ -320,7 +320,7 @@ Les indicateurs sont les mêmes que pour la table analytics_engagement
 Si vous avez besoin de recalculer les vues analytics dans le passé (suite à une mise à jour d'actes d'engagement ou de création de nouvelles vues), vous pouvez relancer les calculs via une task Scalingo
 
 ```
-scalingo --region osc-fr1 --app pass-emploi-api-staging run yarn tasks:initialiser-les-vues
+scalingo --region osc-fr1 --app pass-emploi-api-staging run -e TASK_NAME=INITIALISER_LES_VUES yarn tasks:run
 ```
 
 [Une variante existe pour relancer uniquement les calculs sur la dernière année.](../src/application/jobs/analytics/initialiser-les-vues-derniere-annee.job.ts)

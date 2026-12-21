@@ -217,7 +217,7 @@ Design détaillé (déroulé du cron, lots, garde-fous de mise en production) :
 Procédure post-déploiement, à faire une fois avant la première `NOTIFICATION`
 réelle :
 
-1. `yarn tasks:initialiser-les-crons` (procédure habituelle post-deploy) —
+1. `TASK_NAME=INIT_CRONS yarn tasks:run` (procédure habituelle post-deploy) —
    sans ça, le cron `ENVOYER_COMMUNICATIONS` n'existe pas.
 2. Avant la migration qui ajoute `statut_envoi`, vérifier
    `SELECT count(*) FROM communication WHERE type = 'NOTIFICATION'` : les

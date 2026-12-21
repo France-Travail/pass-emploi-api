@@ -40,7 +40,7 @@ détail du cycle de vie et des lots.
 déploiement :
 
 ```bash
-yarn tasks:initialiser-les-crons
+TASK_NAME=INIT_CRONS yarn tasks:run
 ```
 
 S'il manque, aucune `NOTIFICATION` `A_ENVOYER` ne démarre, et un envoi
