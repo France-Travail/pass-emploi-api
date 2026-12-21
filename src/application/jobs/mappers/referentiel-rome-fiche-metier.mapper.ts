@@ -77,5 +77,5 @@ export function versLiensCentresInteret(
 function decoderLesRetoursALaLigneLitteraux(
   texte: string | undefined
 ): string | null {
-  return texte === undefined ? null : texte.replaceAll('\\n', '\n')
+  return texte === undefined ? null : texte.replaceAll(String.raw`\n`, '\n')
 }
