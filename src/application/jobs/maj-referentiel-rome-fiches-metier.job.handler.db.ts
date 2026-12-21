@@ -119,7 +119,7 @@ export class MajReferentielRomeFichesMetierJobHandler extends JobParLotsHandler<
         `Récupération de la liste des fiches métier ROME échouée : ${resultat.error.message}`
       )
     }
-    return [...new Set(resultat.data)].sort()
+    return [...new Set(resultat.data)].sort(comparerCommeLeCurseur)
   }
 
   private async importerLesFiches(codes: string[]): Promise<BilanLot> {
@@ -307,6 +307,12 @@ export class MajReferentielRomeFichesMetierJobHandler extends JobParLotsHandler<
     }
     return bilan
   }
+}
+
+// Même ordre que la comparaison `code > apresId` du curseur, que localeCompare ne garantit pas
+function comparerCommeLeCurseur(a: string, b: string): number {
+  if (a === b) return 0
+  return a < b ? -1 : 1
 }
 
 function bilanVide(): BilanLot {

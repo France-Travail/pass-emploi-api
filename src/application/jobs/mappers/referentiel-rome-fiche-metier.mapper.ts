@@ -71,5 +71,5 @@ export function versLiensCentresInteret(
 
 // L'API renvoie les retours à la ligne sous forme de "\n" littéraux
 function versTexte(texte: string | undefined): string | null {
-  return texte === undefined ? null : texte.replace(/\\n/g, '\n')
+  return texte === undefined ? null : texte.replaceAll('\\n', '\n')
 }
