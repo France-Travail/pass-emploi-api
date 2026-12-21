@@ -150,6 +150,11 @@ export class ConseillersMiloController {
   })
   @Post('jeunes')
   @UserJourney('creation_jeune_milo')
+  @ApiResponse({
+    status: 409,
+    description:
+      "code JEUNE_SANS_CONSEILLER_A_RATTACHER (avec prenom et nom du compte existant) : un jeune sans conseiller utilise déjà cet e-mail. Rien n'est créé ; rappeler avec confirmerRattachement: true pour le rattacher."
+  })
   async postJeuneMilo(
     @Body() creerJeuneMiloPayload: CreerJeuneMiloPayload,
     @Utilisateur() utilisateur: Authentification.Utilisateur,
@@ -165,6 +170,7 @@ export class ConseillersMiloController {
       surcharge: creerJeuneMiloPayload.surcharge,
       peutVoirLeCompteurDesHeures:
         creerJeuneMiloPayload.peutVoirLeCompteurDesHeures,
+      confirmerRattachement: creerJeuneMiloPayload.confirmerRattachement,
       accessToken
     }
     const result = await this.creerJeuneMiloCommandHandler.execute(

@@ -13,6 +13,7 @@ import {
   DroitsInsuffisants,
   EmailExisteDejaError,
   ErreurHttp,
+  JeuneSansConseillerARattacherError,
   NonTrouveError
 } from 'src/building-blocks/types/domain-error'
 import {
@@ -185,6 +186,7 @@ describe('ConseillersMiloController', () => {
           dispositif: Profil.Dispositif.PACEA,
           surcharge: undefined,
           peutVoirLeCompteurDesHeures: false,
+          confirmerRattachement: undefined,
           accessToken
         }
 
@@ -252,6 +254,7 @@ describe('ConseillersMiloController', () => {
             dispositif: Profil.Dispositif.AUTRE,
             surcharge: undefined,
             peutVoirLeCompteurDesHeures: false,
+            confirmerRattachement: undefined,
             accessToken: 'coucou'
           },
           unUtilisateurDecode()
@@ -265,6 +268,58 @@ describe('ConseillersMiloController', () => {
           .send({ ...payload, dispositif: Profil.Dispositif.BRSA })
           .set('authorization', unHeaderAuthorization())
           .expect(HttpStatus.BAD_REQUEST)
+      })
+    })
+
+    describe("quand un jeune sans conseiller utilise déjà l'e-mail", () => {
+      const payload: CreerJeuneMiloPayload = {
+        idDossier: 'idDossier',
+        nom: 'nom',
+        prenom: 'prenom',
+        email: 'email',
+        idConseiller: 'idConseiller',
+        dispositif: Profil.Dispositif.CEJ,
+        peutVoirLeCompteurDesHeures: false
+      }
+
+      it('renvoie 409 avec le prénom et le nom du compte existant', async () => {
+        // Given
+        creerJeuneMiloCommandHandler.execute.resolves(
+          failure(new JeuneSansConseillerARattacherError('Kenji', 'Girac'))
+        )
+
+        // When - Then
+        await request(app.getHttpServer())
+          .post('/conseillers/milo/jeunes')
+          .send(payload)
+          .set('authorization', unHeaderAuthorization())
+          .expect(HttpStatus.CONFLICT)
+          .expect({
+            code: JeuneSansConseillerARattacherError.CODE,
+            message: new JeuneSansConseillerARattacherError('Kenji', 'Girac')
+              .message,
+            prenom: 'Kenji',
+            nom: 'Girac'
+          })
+      })
+
+      it('transmet la confirmation du rattachement', async () => {
+        // Given
+        creerJeuneMiloCommandHandler.execute.resolves(
+          success({ id: 'idJeune', prenom: 'Kenji', nom: 'Girac' })
+        )
+
+        // When - Then
+        await request(app.getHttpServer())
+          .post('/conseillers/milo/jeunes')
+          .send({ ...payload, confirmerRattachement: true })
+          .set('authorization', unHeaderAuthorization())
+          .expect(HttpStatus.CREATED)
+
+        expect(
+          creerJeuneMiloCommandHandler.execute.firstCall.args[0]
+            ?.confirmerRattachement
+        ).to.equal(true)
       })
     })
 

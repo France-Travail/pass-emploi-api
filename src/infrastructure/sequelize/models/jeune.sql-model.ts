@@ -96,6 +96,12 @@ export class JeuneDto extends Model {
   idAuthentification: string
 
   @Column({
+    field: 'id_authentification_precedent',
+    type: DataType.STRING
+  })
+  idAuthentificationPrecedent: string | null
+
+  @Column({
     field: 'date_premiere_connexion',
     type: DataType.DATE
   })
