@@ -172,6 +172,8 @@ describe('MajReferentielRomeFichesMetierJobHandler', () => {
       expect(suivi.resultat).to.deep.equal({
         nbTraites: 3,
         nbEchecs: 0,
+        nbFichesEnEchec: 0,
+        nbEtapesEnEchec: 0,
         nbIntrouvables: 0,
         nbRelancees: 0,
         nbObsoletes: 0,
@@ -304,7 +306,7 @@ describe('MajReferentielRomeFichesMetierJobHandler', () => {
       expect(suivi.succes).to.be.true()
     })
 
-    it('désactive une fiche introuvable (404) sans toucher à ses données ni à ses liens', async () => {
+    it('laisse telle quelle une fiche de la liste qui répond 404', async () => {
       // Given
       await creerFicheEnBase({ codeRome: 'A1101', libelle: 'Ancien libellé' }, [
         { code: '9', principal: true }
@@ -322,15 +324,14 @@ describe('MajReferentielRomeFichesMetierJobHandler', () => {
       expect(suivi.resultat).to.deep.include({
         nbTraites: 1,
         nbIntrouvables: 1,
-        nbDesactivees: 1,
+        nbDesactivees: 0,
         nbEchecs: 0,
         nbRelancees: 0
       })
       expect(poleEmploiClient.getFicheMetierRome).to.have.callCount(2)
       const fiche = await ReferentielRomeFicheMetierSqlModel.findByPk('A1101')
       expect(fiche?.libelle).to.equal('Ancien libellé')
-      expect(fiche?.active).to.be.false()
-      expect(fiche?.dateMaj).to.deep.equal(maintenant.toJSDate())
+      expect(fiche?.active).to.be.true()
       expect(await lireLesLiens('A1101')).to.deep.equal([
         { codeCentreInteret: '9', principal: true }
       ])
@@ -405,7 +406,9 @@ describe('MajReferentielRomeFichesMetierJobHandler', () => {
       expect(suivi.resultat).to.deep.include({
         nbTraites: 1,
         nbRelancees: 1,
-        nbEchecs: 1
+        nbEchecs: 1,
+        nbFichesEnEchec: 1,
+        nbEtapesEnEchec: 0
       })
       expect(poleEmploiClient.getFicheMetierRome).to.have.callCount(3)
       const ancienne =
@@ -455,7 +458,11 @@ describe('MajReferentielRomeFichesMetierJobHandler', () => {
 
       // Then
       expect(suivi.succes).to.be.false()
-      expect(suivi.resultat).to.deep.include({ nbTraites: 0, nbEchecs: 2 })
+      expect(suivi.resultat).to.deep.include({
+        nbTraites: 0,
+        nbEchecs: 2,
+        nbFichesEnEchec: 2
+      })
       const ancienne =
         await ReferentielRomeFicheMetierSqlModel.findByPk('A1101')
       expect(ancienne?.libelle).to.equal('Ancien libellé')
@@ -523,6 +530,33 @@ describe('MajReferentielRomeFichesMetierJobHandler', () => {
       const absente = await ReferentielRomeFicheMetierSqlModel.findByPk('Z9999')
       expect(absente?.active).to.be.false()
       expect(await lireLesLiens('Z9999')).to.have.length(1)
+    })
+
+    it('ne désactive pas une fiche absente qui répond 404 quand la liste ne peut être relue', async () => {
+      // Given
+      await creerFicheEnBase({ codeRome: 'Z9999' })
+      poleEmploiClient.getCodesMetiersRome
+        .onFirstCall()
+        .resolves(success(['A1101']))
+        .onSecondCall()
+        .resolves(failure(new ErreurHttp('Erreur API', 500)))
+      poleEmploiClient.getFicheMetierRome
+        .withArgs('Z9999')
+        .resolves(failure(new NonTrouveError('FicheMetierRome', 'Z9999')))
+
+      // When
+      const [suivi] = await lancerLImport()
+
+      // Then
+      expect(suivi.succes).to.be.false()
+      expect(suivi.resultat).to.deep.include({
+        nbDesactivees: 0,
+        nbFichesEnEchec: 0,
+        nbEtapesEnEchec: 1
+      })
+      expect(
+        (await ReferentielRomeFicheMetierSqlModel.findByPk('Z9999'))?.active
+      ).to.be.true()
     })
 
     it('ne désactive aucune fiche quand la liste est incomplète', async () => {
@@ -608,6 +642,8 @@ describe('MajReferentielRomeFichesMetierJobHandler', () => {
         expect(suivi.resultat).to.deep.include({
           nbTraites: 1,
           nbEchecs: 1,
+          nbFichesEnEchec: 0,
+          nbEtapesEnEchec: 1,
           nbCentresInteretManquants: 1
         })
         expect(await ReferentielRomeFicheMetierSqlModel.count()).to.equal(1)
@@ -659,6 +695,24 @@ describe('MajReferentielRomeFichesMetierJobHandler', () => {
         'appel',
         'pause 125'
       ])
+    })
+
+    it("poursuit un lot d'une chaîne engagée même quand une chaîne est en cours", async () => {
+      // Given
+      planificateurRepository.chaineDeLotsEnCours.resolves(true)
+      fournirLaListe(['A1101', 'A1102'])
+
+      // When
+      const suivi = await handler.handle({
+        ...unJob(),
+        contenu: { apresId: 'A1101' }
+      })
+
+      // Then
+      expect(suivi.resultat).to.deep.include({ nbTraites: 1, termine: true })
+      expect(poleEmploiClient.getFicheMetierRome).to.have.been.calledOnceWith(
+        'A1102'
+      )
     })
 
     it('ne démarre pas une seconde chaîne quand une est déjà en cours', async () => {

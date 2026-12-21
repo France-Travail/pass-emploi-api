@@ -111,25 +111,47 @@ export class MajReferentielRomeFichesMetierJobHandler extends JobParLotsHandler<
     return additionner(bilanImport, bilanControle)
   }
 
-  // Une fiche active absente de la liste est rappelée unitairement : seul son appel (obsolete ou 404)
-  // peut la désactiver, pour qu'une liste incomplète ne vide pas le référentiel
+  // Une liste incomplète ne doit pas désactiver de fiche : seul l'appel unitaire en décide
   private async recupererLesCodesATraiter(): Promise<string[]> {
-    const resultat = await this.poleEmploiClient.getCodesMetiersRome()
-    if (isFailure(resultat)) {
-      throw new Error(
-        `Récupération de la liste des fiches métier ROME échouée : ${resultat.error.message}`
-      )
-    }
+    const codesDeLaListe = await this.recupererLaListe()
     const fichesActives = await ReferentielRomeFicheMetierSqlModel.findAll({
       attributes: ['codeRome'],
       where: { active: true },
       raw: true
     })
     const codes = new Set([
-      ...resultat.data,
+      ...codesDeLaListe,
       ...fichesActives.map(fiche => fiche.codeRome)
     ])
     return [...codes].sort(comparerCommeLeCurseur)
+  }
+
+  private async recupererLaListe(): Promise<string[]> {
+    const resultat = await this.poleEmploiClient.getCodesMetiersRome()
+    if (isFailure(resultat)) {
+      throw new Error(
+        `Récupération de la liste des fiches métier ROME échouée : ${resultat.error.message}`
+      )
+    }
+    return resultat.data
+  }
+
+  private async garderLesAbsentsDeLaListe(
+    codes: string[],
+    bilan: BilanLot
+  ): Promise<string[]> {
+    if (!codes.length) return []
+    try {
+      const codesDeLaListe = new Set(await this.recupererLaListe())
+      return codes.filter(code => !codesDeLaListe.has(code))
+    } catch (e) {
+      rootLogger.error(
+        { context: this.jobType, error: toEcsError(e) },
+        'Liste des fiches métier ROME indisponible : aucune fiche introuvable désactivée'
+      )
+      bilan.nbEtapesEnEchec += 1
+      return []
+    }
   }
 
   private async importerLesFiches(codes: string[]): Promise<BilanLot> {
@@ -148,7 +170,7 @@ export class MajReferentielRomeFichesMetierJobHandler extends JobParLotsHandler<
     const enEchec = relance.enEchec
     bilan.nbIntrouvables = codesIntrouvables.length
     bilan.nbRelancees = premierePasse.enEchec.length
-    bilan.nbEchecs = enEchec.length
+    bilan.nbFichesEnEchec = enEchec.length
 
     if (enEchec.length) {
       rootLogger.error(
@@ -160,7 +182,11 @@ export class MajReferentielRomeFichesMetierJobHandler extends JobParLotsHandler<
         'Échec de la récupération de fiches métier ROME après une relance'
       )
     }
-    if (!fiches.length && !codesIntrouvables.length) return bilan
+    const codesADesactiver = await this.garderLesAbsentsDeLaListe(
+      codesIntrouvables,
+      bilan
+    )
+    if (!fiches.length && !codesADesactiver.length) return finaliser(bilan)
 
     try {
       const fichesARecopier = fiches.map(fiche =>
@@ -197,7 +223,7 @@ export class MajReferentielRomeFichesMetierJobHandler extends JobParLotsHandler<
         const [nbDesactivees] = await ReferentielRomeFicheMetierSqlModel.update(
           { active: false, dateMaj: maintenant },
           {
-            where: { codeRome: codesIntrouvables, active: true },
+            where: { codeRome: codesADesactiver, active: true },
             transaction
           }
         )
@@ -217,17 +243,17 @@ export class MajReferentielRomeFichesMetierJobHandler extends JobParLotsHandler<
           labels: {
             codes_rome: [
               ...fiches.map(fiche => fiche.code),
-              ...codesIntrouvables
+              ...codesADesactiver
             ]
           },
           error: toEcsError(e)
         },
         "Échec de l'écriture d'un lot de fiches métier ROME"
       )
-      bilan.nbEchecs += fiches.length + codesIntrouvables.length
+      bilan.nbFichesEnEchec += fiches.length + codesADesactiver.length
       bilan.nbDesactivees = 0
     }
-    return bilan
+    return finaliser(bilan)
   }
 
   private async recupererLesFiches(codes: string[]): Promise<{
@@ -299,7 +325,7 @@ export class MajReferentielRomeFichesMetierJobHandler extends JobParLotsHandler<
           },
           "Centres d'intérêt requis absents des fiches métier ROME actives"
         )
-        bilan.nbEchecs = 1
+        bilan.nbEtapesEnEchec = 1
         bilan.nbCentresInteretManquants = manquants.length
       }
     } catch (e) {
@@ -307,13 +333,12 @@ export class MajReferentielRomeFichesMetierJobHandler extends JobParLotsHandler<
         { context: this.jobType, error: toEcsError(e) },
         "Échec du contrôle des centres d'intérêt requis"
       )
-      bilan.nbEchecs = 1
+      bilan.nbEtapesEnEchec = 1
     }
-    return bilan
+    return finaliser(bilan)
   }
 }
 
-// Même ordre que la comparaison `code > apresId` du curseur, que localeCompare ne garantit pas
 function comparerCommeLeCurseur(a: string, b: string): number {
   if (a === b) return 0
   return a < b ? -1 : 1
@@ -323,6 +348,8 @@ function bilanVide(): BilanLot {
   return {
     nbTraites: 0,
     nbEchecs: 0,
+    nbFichesEnEchec: 0,
+    nbEtapesEnEchec: 0,
     nbIntrouvables: 0,
     nbRelancees: 0,
     nbObsoletes: 0,
@@ -333,7 +360,13 @@ function bilanVide(): BilanLot {
   }
 }
 
-// JobParLotsHandler ne cumule que les compteurs présents dans le bilan du lot courant
+function finaliser(bilan: BilanLot): BilanLot {
+  return {
+    ...bilan,
+    nbEchecs: bilan.nbFichesEnEchec + bilan.nbEtapesEnEchec
+  }
+}
+
 function additionner(...bilans: BilanLot[]): BilanLot {
   const total = bilanVide()
   for (const bilan of bilans) {

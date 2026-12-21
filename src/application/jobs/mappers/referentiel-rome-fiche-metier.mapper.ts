@@ -32,8 +32,8 @@ export function versFicheMetier(
   return {
     codeRome: dto.code,
     libelle: dto.libelle,
-    definition: versTexte(dto.definition),
-    accesEmploi: versTexte(dto.accesEmploi),
+    definition: decoderLesRetoursALaLigneLitteraux(dto.definition),
+    accesEmploi: decoderLesRetoursALaLigneLitteraux(dto.accesEmploi),
     riasecMajeur: dto.riasecMajeur ?? null,
     contextesTravail: dto.contextesTravail ?? [],
     obsolete: dto.obsolete,
@@ -74,7 +74,8 @@ export function versLiensCentresInteret(
   return [...parCode.values()]
 }
 
-// L'API renvoie les retours à la ligne sous forme de "\n" littéraux
-function versTexte(texte: string | undefined): string | null {
+function decoderLesRetoursALaLigneLitteraux(
+  texte: string | undefined
+): string | null {
   return texte === undefined ? null : texte.replaceAll('\\n', '\n')
 }
