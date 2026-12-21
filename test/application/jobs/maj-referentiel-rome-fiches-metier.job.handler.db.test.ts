@@ -304,7 +304,7 @@ describe('MajReferentielRomeFichesMetierJobHandler', () => {
       expect(suivi.succes).to.be.true()
     })
 
-    it('compte une fiche introuvable à part et laisse ses anciennes données', async () => {
+    it('désactive une fiche introuvable (404) sans toucher à ses données ni à ses liens', async () => {
       // Given
       await creerFicheEnBase({ codeRome: 'A1101', libelle: 'Ancien libellé' }, [
         { code: '9', principal: true }
@@ -322,13 +322,15 @@ describe('MajReferentielRomeFichesMetierJobHandler', () => {
       expect(suivi.resultat).to.deep.include({
         nbTraites: 1,
         nbIntrouvables: 1,
+        nbDesactivees: 1,
         nbEchecs: 0,
         nbRelancees: 0
       })
       expect(poleEmploiClient.getFicheMetierRome).to.have.callCount(2)
       const fiche = await ReferentielRomeFicheMetierSqlModel.findByPk('A1101')
       expect(fiche?.libelle).to.equal('Ancien libellé')
-      expect(fiche?.active).to.be.true()
+      expect(fiche?.active).to.be.false()
+      expect(fiche?.dateMaj).to.deep.equal(maintenant.toJSDate())
       expect(await lireLesLiens('A1101')).to.deep.equal([
         { codeCentreInteret: '9', principal: true }
       ])
@@ -437,6 +439,35 @@ describe('MajReferentielRomeFichesMetierJobHandler', () => {
       })
     })
 
+    it('annule tout le lot quand son écriture échoue et compte ses fiches en échec', async () => {
+      // Given
+      await creerFicheEnBase({ codeRome: 'A1101', libelle: 'Ancien libellé' }, [
+        { code: '9', principal: true }
+      ])
+      fournirLaListe(['A1101', 'A1102'])
+      const sandbox = createSandbox()
+      sandbox
+        .stub(ReferentielRomeFicheMetierCentreInteretSqlModel, 'bulkCreate')
+        .rejects(new Error('écriture impossible'))
+
+      // When
+      const [suivi] = await lancerLImport().finally(() => sandbox.restore())
+
+      // Then
+      expect(suivi.succes).to.be.false()
+      expect(suivi.resultat).to.deep.include({ nbTraites: 0, nbEchecs: 2 })
+      const ancienne =
+        await ReferentielRomeFicheMetierSqlModel.findByPk('A1101')
+      expect(ancienne?.libelle).to.equal('Ancien libellé')
+      expect(await lireLesLiens('A1101')).to.deep.equal([
+        { codeCentreInteret: '9', principal: true }
+      ])
+      expect(
+        await ReferentielRomeFicheMetierSqlModel.findByPk('A1102')
+      ).to.be.null()
+      expect(await ReferentielRomeCentreInteretSqlModel.count()).to.equal(1)
+    })
+
     it('échoue sans rien écrire ni replanifier quand la liste est en échec', async () => {
       // Given
       poleEmploiClient.getCodesMetiersRome.resolves(
@@ -455,31 +486,83 @@ describe('MajReferentielRomeFichesMetierJobHandler', () => {
   })
 
   describe('dernier lot', () => {
-    it('désactive les fiches absentes de la liste sans les supprimer', async () => {
+    it("rappelle une fiche active absente de la liste et la garde active quand l'API la renvoie", async () => {
       // Given
-      await creerFicheEnBase({ codeRome: 'Z9999' }, [
-        { code: '9', principal: true }
-      ])
+      await creerFicheEnBase({ codeRome: 'Z9999', libelle: 'Ancien libellé' })
       fournirLaListe(['A1101'])
 
       // When
       const [suivi] = await lancerLImport()
 
       // Then
+      expect(poleEmploiClient.getFicheMetierRome).to.have.been.calledWith(
+        'Z9999'
+      )
       expect(suivi.succes).to.be.true()
+      expect(suivi.resultat).to.deep.include({ nbTraites: 2, nbDesactivees: 0 })
+      const absente = await ReferentielRomeFicheMetierSqlModel.findByPk('Z9999')
+      expect(absente?.active).to.be.true()
+      expect(absente?.libelle).to.equal('Métier Z9999')
+    })
+
+    it("désactive une fiche absente de la liste seulement quand l'API répond 404", async () => {
+      // Given
+      await creerFicheEnBase({ codeRome: 'Z9999' }, [
+        { code: '9', principal: true }
+      ])
+      fournirLaListe(['A1101'])
+      poleEmploiClient.getFicheMetierRome
+        .withArgs('Z9999')
+        .resolves(failure(new NonTrouveError('FicheMetierRome', 'Z9999')))
+
+      // When
+      const [suivi] = await lancerLImport()
+
+      // Then
       expect(suivi.resultat).to.deep.include({ nbDesactivees: 1 })
       const absente = await ReferentielRomeFicheMetierSqlModel.findByPk('Z9999')
       expect(absente?.active).to.be.false()
-      expect(absente?.dateMaj).to.deep.equal(maintenant.toJSDate())
       expect(await lireLesLiens('Z9999')).to.have.length(1)
+    })
+
+    it('ne désactive aucune fiche quand la liste est incomplète', async () => {
+      // Given
+      await creerFicheEnBase({ codeRome: 'A0001' })
+      await creerFicheEnBase({ codeRome: 'A0002' })
+      await creerFicheEnBase({ codeRome: 'A0003' })
+      fournirLaListe(['A0001'])
+
+      // When
+      const [suivi] = await lancerLImport()
+
+      // Then
+      expect(poleEmploiClient.getFicheMetierRome).to.have.callCount(3)
+      expect(suivi.resultat).to.deep.include({ nbTraites: 3, nbDesactivees: 0 })
+      expect(
+        await ReferentielRomeFicheMetierSqlModel.count({
+          where: { active: true }
+        })
+      ).to.equal(3)
+    })
+
+    it('ne désactive aucune fiche quand la liste est vide', async () => {
+      // Given
+      await creerFicheEnBase({ codeRome: 'A1101' })
+      fournirLaListe([])
+
+      // When
+      const [suivi] = await lancerLImport()
+
+      // Then
+      expect(suivi.succes).to.be.true()
       expect(
         (await ReferentielRomeFicheMetierSqlModel.findByPk('A1101'))?.active
       ).to.be.true()
     })
 
-    it('désactive aussi quand le total est un multiple de la taille de lot', async () => {
+    it('exécute le contrôle final quand le total est un multiple de la taille de lot', async () => {
       // Given
-      await creerFicheEnBase({ codeRome: 'Z9999' })
+      codesCentresInteretRequis.push('99')
       fournirLaListe(desCodes(TAILLE_LOT_IMPORT_FICHES_ROME))
 
       // When
@@ -490,43 +573,9 @@ describe('MajReferentielRomeFichesMetierJobHandler', () => {
       expect(suivis[0].intermediaire).to.be.true()
       expect(suivis[1].resultat).to.deep.include({
         nbTraites: TAILLE_LOT_IMPORT_FICHES_ROME,
-        nbDesactivees: 1,
+        nbCentresInteretManquants: 1,
         termine: true
       })
-      expect(
-        (await ReferentielRomeFicheMetierSqlModel.findByPk('Z9999'))?.active
-      ).to.be.false()
-    })
-
-    it('ne désactive rien et échoue quand la liste est vide', async () => {
-      // Given
-      await creerFicheEnBase({ codeRome: 'A1101' })
-      fournirLaListe([])
-
-      // When
-      const [suivi] = await lancerLImport()
-
-      // Then
-      expect(suivi.succes).to.be.false()
-      expect(suivi.resultat).to.deep.include({ nbEchecs: 1, nbDesactivees: 0 })
-      expect(
-        (await ReferentielRomeFicheMetierSqlModel.findByPk('A1101'))?.active
-      ).to.be.true()
-    })
-
-    it('ne désactive rien pendant les lots intermédiaires', async () => {
-      // Given
-      await creerFicheEnBase({ codeRome: 'Z9999' })
-      fournirLaListe(desCodes(TAILLE_LOT_IMPORT_FICHES_ROME + 1))
-
-      // When
-      const premierSuivi = await handler.handle(unJob())
-
-      // Then
-      expect(premierSuivi.intermediaire).to.be.true()
-      expect(
-        (await ReferentielRomeFicheMetierSqlModel.findByPk('Z9999'))?.active
-      ).to.be.true()
     })
 
     describe("contrôle des centres d'intérêt requis", () => {

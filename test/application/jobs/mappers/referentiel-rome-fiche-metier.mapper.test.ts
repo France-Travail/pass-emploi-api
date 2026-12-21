@@ -167,6 +167,30 @@ describe('referentiel-rome-fiche-metier.mapper', () => {
       ])
     })
 
+    it("ne garde qu'un lien par centre d'intérêt, principal s'il l'est au moins une fois", () => {
+      // Given
+      const nature = {
+        code: '9',
+        libelle: "J'aime être au contact de la nature"
+      }
+
+      // When
+      const liens = versLiensCentresInteret(
+        uneFicheDto({
+          centresInteretsLies: [
+            { principal: false, centreInteret: nature },
+            { principal: true, centreInteret: nature },
+            { principal: false, centreInteret: nature }
+          ]
+        })
+      )
+
+      // Then
+      expect(liens).to.deep.equal([
+        { codeRome: 'A1101', codeCentreInteret: '9', principal: true }
+      ])
+    })
+
     it("renvoie une liste vide quand la fiche n'a pas de centre d'intérêt", () => {
       // When
       const liens = versLiensCentresInteret(

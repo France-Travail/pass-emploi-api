@@ -62,11 +62,16 @@ export function versCentresInteret(
 export function versLiensCentresInteret(
   dto: FicheMetierRomeDto
 ): LienFicheMetierCentreInteretARecopier[] {
-  return (dto.centresInteretsLies ?? []).map(lien => ({
-    codeRome: dto.code,
-    codeCentreInteret: lien.centreInteret.code,
-    principal: lien.principal
-  }))
+  const parCode = new Map<string, LienFicheMetierCentreInteretARecopier>()
+  for (const lien of dto.centresInteretsLies ?? []) {
+    const code = lien.centreInteret.code
+    parCode.set(code, {
+      codeRome: dto.code,
+      codeCentreInteret: code,
+      principal: lien.principal || (parCode.get(code)?.principal ?? false)
+    })
+  }
+  return [...parCode.values()]
 }
 
 // L'API renvoie les retours à la ligne sous forme de "\n" littéraux
