@@ -30,7 +30,7 @@ describe('AlgoOrientationV0', () => {
   it('propose 10 fiches distinctes quand le vivier est plus grand', () => {
     // When
     const propositions = algo.proposer(
-      { codesCentreInteret: ['27', '14', '17'], graine: 42 },
+      { codesCentreInteret: ['27', '14', '17'] },
       desFiches(50)
     )
 
@@ -42,7 +42,7 @@ describe('AlgoOrientationV0', () => {
   it('propose tout le vivier quand il a moins de 10 fiches', () => {
     // When
     const propositions = algo.proposer(
-      { codesCentreInteret: ['27', '14', '17'], graine: 42 },
+      { codesCentreInteret: ['27', '14', '17'] },
       desFiches(4)
     )
 
@@ -58,7 +58,7 @@ describe('AlgoOrientationV0', () => {
   it('ne propose rien quand le vivier est vide', () => {
     // When
     const propositions = algo.proposer(
-      { codesCentreInteret: ['27', '14', '17'], graine: 42 },
+      { codesCentreInteret: ['27', '14', '17'] },
       []
     )
 
@@ -66,42 +66,11 @@ describe('AlgoOrientationV0', () => {
     expect(propositions).to.deep.equal([])
   })
 
-  it("rejoue exactement le même tirage avec la même graine, quel que soit l'ordre du vivier", () => {
-    // Given
-    const fiches = desFiches(50)
-    const demande = { codesCentreInteret: ['27', '14', '17'], graine: 1234 }
-
-    // When
-    const premier = algo.proposer(demande, fiches)
-    const rejoue = algo.proposer(demande, [...fiches].reverse())
-
-    // Then
-    expect(rejoue).to.deep.equal(premier)
-  })
-
-  it('tire autre chose avec une autre graine', () => {
-    // Given
-    const fiches = desFiches(50)
-
-    // When
-    const premier = algo.proposer(
-      { codesCentreInteret: ['27', '14', '17'], graine: 1 },
-      fiches
-    )
-    const autre = algo.proposer(
-      { codesCentreInteret: ['27', '14', '17'], graine: 2 },
-      fiches
-    )
-
-    // Then
-    expect(autre).not.to.deep.equal(premier)
-  })
-
   it("donne pour raisons les centres d'intérêt choisis que la fiche partage", () => {
     // When
     const fiche = uneFiche('D1102', ['27', '14', '3'])
     const propositions = algo.proposer(
-      { codesCentreInteret: ['27', '14', '17'], graine: 42 },
+      { codesCentreInteret: ['27', '14', '17'] },
       [fiche]
     )
 
@@ -112,7 +81,7 @@ describe('AlgoOrientationV0', () => {
   it("écarte une fiche qui ne partage aucun centre d'intérêt choisi", () => {
     // When
     const propositions = algo.proposer(
-      { codesCentreInteret: ['27', '14', '17'], graine: 42 },
+      { codesCentreInteret: ['27', '14', '17'] },
       [uneFiche('D1102', ['27']), uneFiche('G1602', ['3'])]
     )
 

@@ -54,7 +54,6 @@ describe('CreerExplorationOrientationCommandHandler', () => {
     idJeune: 'invite-1',
     profil: unProfilInvite(),
     versionAlgo: 'v0',
-    graine: 42,
     nbCandidates: 1,
     entrees: { codesCentreInteret: ['27', '14', '17'] },
     dateCreation: maintenant,

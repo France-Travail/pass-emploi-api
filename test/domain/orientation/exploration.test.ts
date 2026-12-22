@@ -63,7 +63,6 @@ describe('Exploration', () => {
         idJeune: 'jeune-1',
         profil: unProfilInvite(),
         versionAlgo: 'v0',
-        graine: 42,
         nbCandidates: 1,
         entrees: { codesCentreInteret: ['27', '14', '17'] },
         dateCreation: maintenant.minus({ minutes: 5 }),
@@ -215,18 +214,15 @@ describe('Exploration', () => {
       )
 
       // Then
-      const graine = algo.proposer.firstCall.args[0].graine
       expect(algo.proposer).to.have.been.calledOnceWithExactly(
-        { codesCentreInteret: ['27', '14', '17'], graine },
+        { codesCentreInteret: ['27', '14', '17'] },
         fiches
       )
-      expect(graine).to.be.a('number')
       expect(exploration).to.deep.equal({
         id: 'exploration-1',
         idJeune: 'jeune-1',
         profil: unProfilInvite(),
         versionAlgo: 'v0',
-        graine,
         nbCandidates: 3,
         entrees,
         dateCreation: maintenant,

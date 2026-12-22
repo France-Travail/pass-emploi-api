@@ -59,7 +59,6 @@ describe('ExplorationSqlRepository', () => {
       idJeune: 'jeune-1',
       profil: unProfilMilo(Profil.Dispositif.CEJ),
       versionAlgo: 'v0',
-      graine: 42,
       nbCandidates: 120,
       entrees: { codesCentreInteret: ['1', '2', '3'] },
       dateCreation: maintenant,
@@ -96,7 +95,6 @@ describe('ExplorationSqlRepository', () => {
       expect(explorationSql!.structure).to.equal(Profil.Structure.MILO)
       expect(explorationSql!.dispositif).to.equal(Profil.Dispositif.CEJ)
       expect(explorationSql!.versionAlgo).to.equal('v0')
-      expect(explorationSql!.graine).to.equal(42)
       expect(explorationSql!.nbCandidates).to.equal(120)
       expect(explorationSql!.entrees).to.deep.equal({
         codesCentreInteret: ['1', '2', '3']

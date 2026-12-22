@@ -22,7 +22,6 @@ module.exports = {
           structure: { type: Sequelize.STRING, allowNull: false },
           dispositif: { type: Sequelize.STRING, allowNull: true },
           version_algo: { type: Sequelize.STRING, allowNull: false },
-          graine: { type: Sequelize.INTEGER, allowNull: false },
           nb_candidates: { type: Sequelize.INTEGER, allowNull: false },
           entrees: { type: Sequelize.JSONB, allowNull: false },
           resultat: { type: Sequelize.JSONB, allowNull: true },

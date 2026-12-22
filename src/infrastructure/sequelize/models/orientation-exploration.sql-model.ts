@@ -33,9 +33,6 @@ export class OrientationExplorationDto extends Model {
   @Column({ field: 'version_algo', type: DataType.STRING })
   versionAlgo: string
 
-  @Column({ field: 'graine', type: DataType.INTEGER })
-  graine: number
-
   @Column({ field: 'nb_candidates', type: DataType.INTEGER })
   nbCandidates: number
 

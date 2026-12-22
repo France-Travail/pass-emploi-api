@@ -18,7 +18,6 @@ export class ExplorationSqlRepository implements Exploration.Repository {
       structure: exploration.profil.structure,
       dispositif: exploration.profil.dispositif,
       versionAlgo: exploration.versionAlgo,
-      graine: exploration.graine,
       nbCandidates: exploration.nbCandidates,
       entrees: exploration.entrees,
       dateCreation: exploration.dateCreation.toJSDate()
@@ -95,7 +94,6 @@ function toExploration(
       dispositif: explorationSql.dispositif as Profil.Dispositif | null
     },
     versionAlgo: explorationSql.versionAlgo,
-    graine: explorationSql.graine,
     nbCandidates: explorationSql.nbCandidates,
     entrees: explorationSql.entrees,
     dateCreation: DateTime.fromJSDate(explorationSql.dateCreation),

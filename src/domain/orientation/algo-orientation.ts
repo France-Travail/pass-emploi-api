@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common'
+import { randomInt } from 'node:crypto'
 import { ReferentielRome } from './referentiel-rome'
 
 export const AlgoOrientationToken = 'AlgoOrientationToken'
@@ -14,7 +15,6 @@ export interface AlgoOrientation {
 export namespace AlgoOrientation {
   export interface Demande {
     codesCentreInteret: string[]
-    graine: number
   }
 
   export interface Proposition {
@@ -39,41 +39,17 @@ export class AlgoOrientationV0 implements AlgoOrientation {
         raisons: fiche.codesCentreInteret.filter(code => codesChoisis.has(code))
       }))
       .filter(proposition => proposition.raisons.length > 0)
-      // Trier avant de tirer : la base ne garantit pas l'ordre des lignes, et
-      // la même graine doit rejouer le même tirage
-      .sort((a, b) => a.fiche.codeRome.localeCompare(b.fiche.codeRome))
 
-    return tirerSansRemise(
-      fichesLiees,
-      AlgoOrientationV0.NB_PROPOSITIONS,
-      demande.graine
-    )
+    return tirerSansRemise(fichesLiees, AlgoOrientationV0.NB_PROPOSITIONS)
   }
 }
 
-function tirerSansRemise<T>(
-  elements: T[],
-  nombre: number,
-  graine: number
-): T[] {
-  const aleatoire = mulberry32(graine)
+function tirerSansRemise<T>(elements: T[], nombre: number): T[] {
   const melange = [...elements]
   const nombreTire = Math.min(nombre, melange.length)
   for (let i = 0; i < nombreTire; i++) {
-    const j = i + Math.floor(aleatoire() * (melange.length - i))
+    const j = randomInt(i, melange.length)
     ;[melange[i], melange[j]] = [melange[j], melange[i]]
   }
   return melange.slice(0, nombreTire)
-}
-
-// Pas Math.random : la graine enregistrée doit rejouer exactement le même tirage
-function mulberry32(graine: number): () => number {
-  let etat = graine >>> 0
-  return () => {
-    etat = (etat + 0x6d2b79f5) >>> 0
-    let t = etat
-    t = Math.imul(t ^ (t >>> 15), t | 1)
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
 }

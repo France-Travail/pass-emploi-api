@@ -1,6 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common'
 import { DateTime } from 'luxon'
-import { randomInt } from 'node:crypto'
 import {
   MauvaiseCommandeError,
   NonTrouveError
@@ -25,7 +24,6 @@ export interface Exploration {
   idJeune: string
   profil: Profil
   versionAlgo: string
-  graine: number
   nbCandidates: number
   entrees: Exploration.Entrees
   dateCreation: DateTime
@@ -124,9 +122,8 @@ export namespace Exploration {
       entrees: Entrees,
       fichesCandidates: ReferentielRome.FicheCandidate[]
     ): Exploration {
-      const graine = randomInt(2 ** 31)
       const propositionsDeLAlgo = this.algo.proposer(
-        { codesCentreInteret: entrees.codesCentreInteret, graine },
+        { codesCentreInteret: entrees.codesCentreInteret },
         fichesCandidates
       )
 
@@ -135,7 +132,6 @@ export namespace Exploration {
         idJeune,
         profil,
         versionAlgo: this.algo.version,
-        graine,
         nbCandidates: fichesCandidates.length,
         entrees,
         dateCreation: this.dateService.now(),
