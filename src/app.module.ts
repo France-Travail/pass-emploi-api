@@ -182,7 +182,22 @@ import { FakeJobHandler } from './application/jobs/fake.job.handler'
 import { MajCodesEvenementsJobHandler } from './application/jobs/maj-codes-evenements.job.handler'
 import { MajReferentielRomeJobHandler } from './application/jobs/maj-referentiel-rome.job.handler.db'
 import { MajReferentielRomeFichesMetierJobHandler } from './application/jobs/maj-referentiel-rome-fiches-metier.job.handler.db'
+import {
+  AlgoOrientationToken,
+  AlgoOrientationV0
+} from './domain/orientation/algo-orientation'
 import { CodesCentresInteretRequisToken } from './domain/orientation/centres-interet-requis'
+import {
+  Exploration,
+  ExplorationRepositoryToken
+} from './domain/orientation/exploration'
+import { CODES_CENTRES_INTERET_DES_PASTILLES } from './domain/orientation/pastilles'
+import { ReferentielRomeRepositoryToken } from './domain/orientation/referentiel-rome'
+import { ExplorationSqlRepository } from './infrastructure/repositories/orientation/exploration-sql.repository.db'
+import { ReferentielRomeSqlRepository } from './infrastructure/repositories/orientation/referentiel-rome-sql.repository.db'
+import { CreerExplorationOrientationCommandHandler } from './application/commands/orientation/creer-exploration-orientation.command.handler'
+import { DeciderPropositionOrientationCommandHandler } from './application/commands/orientation/decider-proposition-orientation.command.handler'
+import { GetQuestionsOrientationQueryHandler } from './application/queries/get-questions-orientation.query.handler'
 import { ReconcilierAgencesFTJobHandler } from './application/jobs/reconcilier-agences-ft.job.handler.db'
 import { MajReferentielAgencesFTJobHandler } from './application/jobs/maj-referentiel-agences-ft.job.handler.db'
 import { MajReferentielPlanActionJobHandler } from './application/jobs/maj-referentiel-plan-action.job.handler.db'
@@ -621,9 +636,20 @@ export const buildModuleMetadata = (): ModuleMetadata => ({
     },
     {
       provide: CodesCentresInteretRequisToken,
-      // TODO: dériver ces codes de la constante des pastilles dès qu'elle existe ; tant que la liste
-      // est vide, le contrôle d'import ne vérifie rien.
-      useValue: []
+      useValue: CODES_CENTRES_INTERET_DES_PASTILLES
+    },
+    Exploration.Factory,
+    {
+      provide: AlgoOrientationToken,
+      useClass: AlgoOrientationV0
+    },
+    {
+      provide: ExplorationRepositoryToken,
+      useClass: ExplorationSqlRepository
+    },
+    {
+      provide: ReferentielRomeRepositoryToken,
+      useClass: ReferentielRomeSqlRepository
     },
     {
       provide: PlanActionRepositoryToken,
@@ -895,6 +921,9 @@ export function buildQueryCommandsProviders(): Provider[] {
     UpdatePrenomInviteCommandHandler,
     UpdateCGUInviteCommandHandler,
     GenererPlanActionCommandHandler,
+    CreerExplorationOrientationCommandHandler,
+    DeciderPropositionOrientationCommandHandler,
+    GetQuestionsOrientationQueryHandler,
     RecupererPlanActionQueryHandler,
     RecupererQuestionnaireQueryHandler,
     ChangerStatutTachePlanActionCommandHandler,

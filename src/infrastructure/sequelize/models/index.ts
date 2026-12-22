@@ -45,6 +45,8 @@ import { DeploiementSqlModel } from './deploiement.sql-model'
 import { CommunicationSqlModel } from './communication.sql-model'
 import { CommunicationEnvoiSqlModel } from './communication-envoi.sql-model'
 import { ActualiteMiloSqlModel } from './actualite-milo.sql-model'
+import { OrientationExplorationSqlModel } from './orientation-exploration.sql-model'
+import { OrientationPropositionSqlModel } from './orientation-proposition.sql-model'
 import { PlanActionSqlModel } from './plan-action.sql-model'
 import { PlanActionObjectifSqlModel } from './plan-action-objectif.sql-model'
 import { PlanActionTacheSqlModel } from './plan-action-tache.sql-model'
@@ -100,6 +102,8 @@ export const sqlModels = [
   ReferentielRomeFicheMetierSqlModel,
   ReferentielRomeCentreInteretSqlModel,
   ReferentielRomeFicheMetierCentreInteretSqlModel,
+  OrientationExplorationSqlModel,
+  OrientationPropositionSqlModel,
   FonctionnaliteSqlModel,
   PopulationSqlModel,
   PopulationConseillerSqlModel,

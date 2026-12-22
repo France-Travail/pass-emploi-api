@@ -25,6 +25,7 @@ import { Questionnaire } from '../../../src/domain/plan-action/questionnaire'
 import { ReferentielPlanAction } from '../../../src/domain/plan-action/referentiel-plan-action'
 import { Profil, TOUT_INVITE } from '../../../src/domain/profil'
 import { DateService } from '../../../src/utils/date-service'
+import { Exploration } from '../../../src/domain/orientation/exploration'
 import { unUtilisateurJeune } from '../../fixtures/authentification.fixture'
 import { uneDatetime } from '../../fixtures/date.fixture'
 import { unProfilInvite, unProfilMilo } from '../../fixtures/profil.fixture'
@@ -38,6 +39,7 @@ describe('ReprendreCompteInviteCommandHandler', () => {
   let jeuneRepository: StubbedType<Jeune.Repository>
   let planActionRepository: StubbedType<PlanAction.Repository>
   let referentielRepository: StubbedType<ReferentielPlanAction.Repository>
+  let explorationRepository: StubbedType<Exploration.Repository>
   let evenementService: StubbedClass<EvenementService>
   let dateService: StubbedClass<DateService>
   let transactionService: StubbedType<Transaction.Service>
@@ -68,6 +70,7 @@ describe('ReprendreCompteInviteCommandHandler', () => {
       jeuneRepository,
       planActionRepository,
       referentielRepository,
+      explorationRepository,
       evenementService,
       dateService,
       transactionService,
@@ -82,6 +85,7 @@ describe('ReprendreCompteInviteCommandHandler', () => {
     jeuneInviteRepository = stubInterface(sandbox)
     jeuneRepository = stubInterface(sandbox)
     planActionRepository = stubInterface(sandbox)
+    explorationRepository = stubInterface(sandbox)
     referentielRepository = stubInterface(sandbox)
     evenementService = stubClass(EvenementService)
     dateService = stubClass(DateService)
@@ -151,6 +155,25 @@ describe('ReprendreCompteInviteCommandHandler', () => {
       expect(
         jeuneInviteRepository.marquerRepris
       ).to.have.been.calledOnceWithExactly(idInvite, maintenant)
+    })
+
+    it("rattache au jeune connecté les explorations d'orientation de l'invité", async () => {
+      // Given
+      jetonService.jeuneDuJeton.resolves(jeuneConnecte)
+      jeuneRepository.existe.withArgs(idJeuneConnecte).resolves(true)
+      jeuneInviteRepository.recupererPourReprise.resolves({
+        id: idInvite,
+        dateCreation: dateCreationInvite
+      })
+      jeuneInviteRepository.marquerRepris.resolves(true)
+
+      // When
+      await handler.handle(command)
+
+      // Then
+      expect(
+        explorationRepository.rattacherAuJeune
+      ).to.have.been.calledOnceWithExactly(idInvite, idJeuneConnecte)
     })
 
     it("reprend la date de signature des CGU de l'invité", async () => {
@@ -288,6 +311,7 @@ describe('ReprendreCompteInviteCommandHandler', () => {
         expect(
           jeuneRepository.enregistrerRepriseInvite
         ).not.to.have.been.called()
+        expect(explorationRepository.rattacherAuJeune).not.to.have.been.called()
       })
 
       it("échoue en introuvable si l'invité a été purgé entre-temps", async () => {
