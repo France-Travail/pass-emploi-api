@@ -36,8 +36,8 @@ export class GetDetailOffreEngagementQueryHandler extends QueryHandler<
   readonly profilsAutorises = TOUT_PROFIL
 
   constructor(
-    private engagementClient: EngagementClient,
-    private evenementService: EvenementService
+    private readonly engagementClient: EngagementClient,
+    private readonly evenementService: EvenementService
   ) {
     super('GetDetailOffreEngagementQueryHandler')
   }

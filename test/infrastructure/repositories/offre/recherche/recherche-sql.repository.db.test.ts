@@ -831,7 +831,7 @@ describe('RechercheSqlRepository', () => {
       })
     })
 
-    describe("type de mission d'engagement", async () => {
+    describe("type de mission d'engagement", () => {
       const idAlerteServiceCiviqueHistorique =
         '80b0a6fd-5c65-470f-8d2c-a2b500824e7a'
       const idAlerteServiceCivique = '80b0a6fd-5c65-470f-8d2c-a2b500824e7b'
