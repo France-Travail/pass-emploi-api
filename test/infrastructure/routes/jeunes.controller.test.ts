@@ -72,6 +72,11 @@ import { SupprimerTachePlanActionCommandHandler } from '../../../src/application
 import { RecupererQuestionnaireQueryHandler } from '../../../src/application/queries/recuperer-questionnaire.query.handler'
 import { GenererPlanActionCommandHandler } from '../../../src/application/commands/generer-plan-action.command.handler'
 import { Questionnaire } from '../../../src/domain/plan-action/questionnaire'
+import { CreerExplorationOrientationCommandHandler } from '../../../src/application/commands/orientation/creer-exploration-orientation.command.handler'
+import { DeciderPropositionOrientationCommandHandler } from '../../../src/application/commands/orientation/decider-proposition-orientation.command.handler'
+import { ExplorationOrientationQueryModel } from '../../../src/application/queries/query-models/orientation.query-model'
+import { Exploration } from '../../../src/domain/orientation/exploration'
+import { CODES_CENTRES_INTERET_DES_PASTILLES } from '../../../src/domain/orientation/pastilles'
 
 describe('JeunesController', () => {
   let getDetailJeuneQueryHandler: StubbedClass<GetDetailJeuneQueryHandler>
@@ -96,6 +101,8 @@ describe('JeunesController', () => {
   let supprimerTachePlanActionCommandHandler: StubbedClass<SupprimerTachePlanActionCommandHandler>
   let recupererQuestionnaireQueryHandler: StubbedClass<RecupererQuestionnaireQueryHandler>
   let genererPlanActionCommandHandler: StubbedClass<GenererPlanActionCommandHandler>
+  let creerExplorationOrientationCommandHandler: StubbedClass<CreerExplorationOrientationCommandHandler>
+  let deciderPropositionOrientationCommandHandler: StubbedClass<DeciderPropositionOrientationCommandHandler>
 
   let jwtService: StubbedClass<JwtService>
   let dateService: StubbedClass<DateService>
@@ -148,6 +155,12 @@ describe('JeunesController', () => {
       RecupererQuestionnaireQueryHandler
     )
     genererPlanActionCommandHandler = app.get(GenererPlanActionCommandHandler)
+    creerExplorationOrientationCommandHandler = app.get(
+      CreerExplorationOrientationCommandHandler
+    )
+    deciderPropositionOrientationCommandHandler = app.get(
+      DeciderPropositionOrientationCommandHandler
+    )
 
     jwtService = app.get(JwtService)
     dateService = app.get(DateService)
@@ -1678,5 +1691,235 @@ describe('JeunesController', () => {
       'get',
       '/jeunes/id-jeune/questionnaire'
     )
+  })
+
+  describe('POST /jeunes/:idJeune/orientation/explorations', () => {
+    const exploration: ExplorationOrientationQueryModel = {
+      id: '11111111-1111-1111-1111-111111111111',
+      propositions: [
+        {
+          id: '22222222-2222-2222-2222-222222222222',
+          ordre: 1,
+          codeRome: 'D1102',
+          libelle: 'Boulanger / Boulangère',
+          definition: 'Le Boulanger, artisan essentiel…\nPrépare le pain',
+          accesEmploi: null,
+          contextesTravail: [
+            {
+              categorie: 'HORAIRE_ET_DUREE_TRAVAIL',
+              libelle: 'Travail de nuit'
+            }
+          ],
+          raisons: [{ codeCentreInteret: '27', libelle: 'Cuisiner' }],
+          lienMetierScope:
+            'https://candidat.francetravail.fr/metierscope/fiche-metier/D1102'
+        }
+      ]
+    }
+
+    beforeEach(() => {
+      creerExplorationOrientationCommandHandler.execute.reset()
+      creerExplorationOrientationCommandHandler.execute.resolves(
+        success(exploration)
+      )
+    })
+
+    it("crée l'exploration et renvoie les propositions", async () => {
+      // When
+      await request(app.getHttpServer())
+        .post('/jeunes/id-jeune/orientation/explorations')
+        .set('authorization', unHeaderAuthorization())
+        .send({ codesCentreInteret: ['27', '14', '17'] })
+        // Then
+        .expect(HttpStatus.CREATED)
+        .expect(exploration)
+
+      expect(
+        creerExplorationOrientationCommandHandler.execute
+      ).to.have.been.calledOnceWithExactly(
+        { idJeune: 'id-jeune', codesCentreInteret: ['27', '14', '17'] },
+        unUtilisateurDecode()
+      )
+    })
+
+    it("renvoie 400 quand les centres d'intérêt ne sont pas un tableau", async () => {
+      // When
+      await request(app.getHttpServer())
+        .post('/jeunes/id-jeune/orientation/explorations')
+        .set('authorization', unHeaderAuthorization())
+        .send({ codesCentreInteret: '27' })
+        // Then
+        .expect(HttpStatus.BAD_REQUEST)
+
+      expect(
+        creerExplorationOrientationCommandHandler.execute
+      ).not.to.have.been.called()
+    })
+
+    it("renvoie 400 quand un centre d'intérêt n'est pas une chaîne", async () => {
+      // When
+      await request(app.getHttpServer())
+        .post('/jeunes/id-jeune/orientation/explorations')
+        .set('authorization', unHeaderAuthorization())
+        .send({ codesCentreInteret: ['27', 14, '17'] })
+        // Then
+        .expect(HttpStatus.BAD_REQUEST)
+
+      expect(
+        creerExplorationOrientationCommandHandler.execute
+      ).not.to.have.been.called()
+    })
+
+    it("renvoie 400 quand un centre d'intérêt est vide", async () => {
+      // When
+      await request(app.getHttpServer())
+        .post('/jeunes/id-jeune/orientation/explorations')
+        .set('authorization', unHeaderAuthorization())
+        .send({ codesCentreInteret: ['27', '', '17'] })
+        // Then
+        .expect(HttpStatus.BAD_REQUEST)
+
+      expect(
+        creerExplorationOrientationCommandHandler.execute
+      ).not.to.have.been.called()
+    })
+
+    it("renvoie 400 quand il y a plus de centres d'intérêt que de pastilles", async () => {
+      // Given
+      const trop = Array.from(
+        { length: CODES_CENTRES_INTERET_DES_PASTILLES.length + 1 },
+        (_, index) => String(index)
+      )
+
+      // When
+      await request(app.getHttpServer())
+        .post('/jeunes/id-jeune/orientation/explorations')
+        .set('authorization', unHeaderAuthorization())
+        .send({ codesCentreInteret: trop })
+        // Then
+        .expect(HttpStatus.BAD_REQUEST)
+
+      expect(
+        creerExplorationOrientationCommandHandler.execute
+      ).not.to.have.been.called()
+    })
+
+    it('renvoie 400 quand le handler refuse les entrées', async () => {
+      // Given
+      creerExplorationOrientationCommandHandler.execute.resolves(
+        failure(new MauvaiseCommandeError("Centre d'intérêt inconnu : 999"))
+      )
+
+      // When
+      await request(app.getHttpServer())
+        .post('/jeunes/id-jeune/orientation/explorations')
+        .set('authorization', unHeaderAuthorization())
+        .send({ codesCentreInteret: ['27', '14', '999'] })
+        // Then
+        .expect(HttpStatus.BAD_REQUEST)
+    })
+
+    ensureUserAuthenticationFailsIfInvalid(
+      'post',
+      '/jeunes/id-jeune/orientation/explorations'
+    )
+  })
+
+  describe('PUT /jeunes/:idJeune/orientation/explorations/:idExploration/propositions/:idProposition', () => {
+    const idExploration = '11111111-1111-1111-1111-111111111111'
+    const idProposition = '22222222-2222-2222-2222-222222222222'
+    const route = `/jeunes/id-jeune/orientation/explorations/${idExploration}/propositions/${idProposition}`
+
+    beforeEach(() => {
+      deciderPropositionOrientationCommandHandler.execute.reset()
+      deciderPropositionOrientationCommandHandler.execute.resolves(
+        emptySuccess()
+      )
+    })
+
+    it('enregistre la décision', async () => {
+      // When
+      await request(app.getHttpServer())
+        .put(route)
+        .set('authorization', unHeaderAuthorization())
+        .send({ decision: 'AIME' })
+        // Then
+        .expect(HttpStatus.NO_CONTENT)
+
+      expect(
+        deciderPropositionOrientationCommandHandler.execute
+      ).to.have.been.calledOnceWithExactly(
+        {
+          idJeune: 'id-jeune',
+          idExploration,
+          idProposition,
+          decision: Exploration.Decision.AIME
+        },
+        unUtilisateurDecode()
+      )
+    })
+
+    it("renvoie 400 quand la décision n'existe pas", async () => {
+      // When
+      await request(app.getHttpServer())
+        .put(route)
+        .set('authorization', unHeaderAuthorization())
+        .send({ decision: 'PEUT_ETRE' })
+        // Then
+        .expect(HttpStatus.BAD_REQUEST)
+
+      expect(
+        deciderPropositionOrientationCommandHandler.execute
+      ).not.to.have.been.called()
+    })
+
+    it("renvoie 400 quand l'exploration n'est pas un UUID", async () => {
+      // When
+      await request(app.getHttpServer())
+        .put(
+          `/jeunes/id-jeune/orientation/explorations/pas-un-uuid/propositions/${idProposition}`
+        )
+        .set('authorization', unHeaderAuthorization())
+        .send({ decision: 'AIME' })
+        // Then
+        .expect(HttpStatus.BAD_REQUEST)
+
+      expect(
+        deciderPropositionOrientationCommandHandler.execute
+      ).not.to.have.been.called()
+    })
+
+    it("renvoie 400 quand la proposition n'est pas un UUID", async () => {
+      // When
+      await request(app.getHttpServer())
+        .put(
+          `/jeunes/id-jeune/orientation/explorations/${idExploration}/propositions/pas-un-uuid`
+        )
+        .set('authorization', unHeaderAuthorization())
+        .send({ decision: 'AIME' })
+        // Then
+        .expect(HttpStatus.BAD_REQUEST)
+
+      expect(
+        deciderPropositionOrientationCommandHandler.execute
+      ).not.to.have.been.called()
+    })
+
+    it("renvoie 404 quand l'exploration ou la proposition est introuvable", async () => {
+      // Given
+      deciderPropositionOrientationCommandHandler.execute.resolves(
+        failure(new NonTrouveError('Proposition', idProposition))
+      )
+
+      // When
+      await request(app.getHttpServer())
+        .put(route)
+        .set('authorization', unHeaderAuthorization())
+        .send({ decision: 'PASSE' })
+        // Then
+        .expect(HttpStatus.NOT_FOUND)
+    })
+
+    ensureUserAuthenticationFailsIfInvalid('put', route)
   })
 })

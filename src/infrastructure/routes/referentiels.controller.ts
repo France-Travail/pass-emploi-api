@@ -15,6 +15,7 @@ import {
   GetMetiersRomeQuery,
   GetMetiersRomeQueryHandler
 } from '../../application/queries/get-metiers-rome.query.handler.db'
+import { GetQuestionsOrientationQueryHandler } from '../../application/queries/get-questions-orientation.query.handler'
 import { GetMotifsSuppressionJeuneQueryHandler } from '../../application/queries/get-motifs-suppression-jeune.query.handler'
 import { GetStructuresAccompagnementQueryHandler } from '../../application/queries/get-structures-accompagnement.query.handler'
 import {
@@ -24,6 +25,7 @@ import {
 import { AgenceQueryModel } from '../../application/queries/query-models/agence.query-model'
 import { CommunesEtDepartementsQueryModel } from '../../application/queries/query-models/communes-et-departements.query-model'
 import { MotifSuppressionJeuneQueryModel } from '../../application/queries/query-models/jeunes.query-model'
+import { QuestionOrientationQueryModel } from '../../application/queries/query-models/orientation.query-model'
 import { MetiersRomeQueryModel } from '../../application/queries/query-models/metiers-rome.query-model'
 import { TypeRendezVousQueryModel } from '../../application/queries/query-models/rendez-vous.query-model'
 import { StructureAccompagnementQueryModel } from '../../application/queries/query-models/structures-accompagnement.query-model'
@@ -49,7 +51,8 @@ export class ReferentielsController {
     private readonly getMotifsSuppressionJeuneQueryHandler: GetMotifsSuppressionJeuneQueryHandler,
     private readonly getTypesQualificationsQueryHandler: GetTypesQualificationsQueryHandler,
     private readonly getActionsPredefiniesQueryHandler: GetActionsPredefiniesQueryHandler,
-    private readonly getStructuresAccompagnementQueryHandler: GetStructuresAccompagnementQueryHandler
+    private readonly getStructuresAccompagnementQueryHandler: GetStructuresAccompagnementQueryHandler,
+    private readonly getQuestionsOrientationQueryHandler: GetQuestionsOrientationQueryHandler
   ) {}
 
   @Get('communes-et-departements')
@@ -92,6 +95,16 @@ export class ReferentielsController {
   })
   async getTypesRendezvous(): Promise<TypeRendezVousQueryModel[]> {
     return this.getTypesRendezvousQueryHandler.execute({})
+  }
+
+  @Get('orientation/questions')
+  @Public()
+  @ApiResponse({
+    type: QuestionOrientationQueryModel,
+    isArray: true
+  })
+  async getQuestionsOrientation(): Promise<QuestionOrientationQueryModel[]> {
+    return this.getQuestionsOrientationQueryHandler.execute({})
   }
 
   @Get('pole-emploi/catalogue-demarches')

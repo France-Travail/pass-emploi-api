@@ -41,6 +41,9 @@ import {
 } from 'src/infrastructure/routes/validation/plan-action.inputs'
 import { ChangerStatutTachePlanActionCommandHandler } from 'src/application/commands/changer-statut-tache-plan-action.command.handler'
 import { ReprendreCompteInviteCommandHandler } from 'src/application/commands/reprendre-compte-invite.command.handler'
+import { CreerExplorationOrientationCommandHandler } from 'src/application/commands/orientation/creer-exploration-orientation.command.handler'
+import { DeciderPropositionOrientationCommandHandler } from 'src/application/commands/orientation/decider-proposition-orientation.command.handler'
+import { ExplorationOrientationQueryModel } from 'src/application/queries/query-models/orientation.query-model'
 import { SupprimerTachePlanActionCommandHandler } from 'src/application/commands/supprimer-tache-plan-action.command.handler'
 import {
   TransfererJeunesConseillerCommand,
@@ -103,6 +106,10 @@ import {
   UpdateJeunePayload,
   UpdateJeunePreferencesPayload
 } from './validation/jeunes.inputs'
+import {
+  CreerExplorationOrientationPayload,
+  DeciderPropositionOrientationPayload
+} from './validation/orientation.inputs'
 
 @Controller('jeunes')
 @UserJourney('compte_jeune')
@@ -134,7 +141,9 @@ export class JeunesController {
     private recupererQuestionnaireQueryHandler: RecupererQuestionnaireQueryHandler,
     private changerStatutTachePlanActionCommandHandler: ChangerStatutTachePlanActionCommandHandler,
     private supprimerTachePlanActionCommandHandler: SupprimerTachePlanActionCommandHandler,
-    private reprendreCompteInviteCommandHandler: ReprendreCompteInviteCommandHandler
+    private reprendreCompteInviteCommandHandler: ReprendreCompteInviteCommandHandler,
+    private creerExplorationOrientationCommandHandler: CreerExplorationOrientationCommandHandler,
+    private deciderPropositionOrientationCommandHandler: DeciderPropositionOrientationCommandHandler
   ) {}
 
   @Get(':idJeune/comptage')
@@ -689,6 +698,52 @@ export class JeunesController {
       { idJeune, idTache },
       utilisateur
     )
+
+    return handleResult(result)
+  }
+
+  @Post(':idJeune/orientation/explorations')
+  @UserJourney('orientation')
+  @ApiOperation({
+    summary:
+      "Propose des métiers à explorer selon les centres d'intérêt choisis",
+    description: 'Autorisé pour un bénéficiaire, invité compris'
+  })
+  @ApiResponse({ type: ExplorationOrientationQueryModel })
+  async creerExplorationOrientation(
+    @Param('idJeune') idJeune: string,
+    @Body() payload: CreerExplorationOrientationPayload,
+    @Utilisateur() utilisateur: Authentification.Utilisateur
+  ): Promise<ExplorationOrientationQueryModel> {
+    const result = await this.creerExplorationOrientationCommandHandler.execute(
+      { idJeune, codesCentreInteret: payload.codesCentreInteret },
+      utilisateur
+    )
+
+    return handleResult(result)
+  }
+
+  @Put(
+    ':idJeune/orientation/explorations/:idExploration/propositions/:idProposition'
+  )
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @UserJourney('orientation')
+  @ApiOperation({
+    summary: 'Enregistre la décision du jeune sur un métier proposé',
+    description: 'Autorisé pour un bénéficiaire, invité compris'
+  })
+  async deciderPropositionOrientation(
+    @Param('idJeune') idJeune: string,
+    @Param('idExploration', new ParseUUIDPipe()) idExploration: string,
+    @Param('idProposition', new ParseUUIDPipe()) idProposition: string,
+    @Body() payload: DeciderPropositionOrientationPayload,
+    @Utilisateur() utilisateur: Authentification.Utilisateur
+  ): Promise<void> {
+    const result =
+      await this.deciderPropositionOrientationCommandHandler.execute(
+        { idJeune, idExploration, idProposition, decision: payload.decision },
+        utilisateur
+      )
 
     return handleResult(result)
   }

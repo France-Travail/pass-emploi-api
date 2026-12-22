@@ -32,6 +32,7 @@ export type Parcours =
   | 'mon_suivi_france_travail'
   | 'mon_suivi_milo'
   | 'notifications'
+  | 'orientation'
   | 'plan_action'
   | 'portefeuille_conseiller'
   | 'qualification_actions'
