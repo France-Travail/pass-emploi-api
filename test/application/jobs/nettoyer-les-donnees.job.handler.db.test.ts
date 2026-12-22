@@ -54,6 +54,10 @@ import { CommunicationEnvoi } from '../../../src/domain/communication-envoi'
 import { CommunicationEnvoiSqlModel } from '../../../src/infrastructure/sequelize/models/communication-envoi.sql-model'
 import { CommunicationSqlModel } from '../../../src/infrastructure/sequelize/models/communication.sql-model'
 import { PopulationSqlModel } from '../../../src/infrastructure/sequelize/models/population.sql-model'
+import { OrientationExplorationSqlModel } from '../../../src/infrastructure/sequelize/models/orientation-exploration.sql-model'
+import { OrientationPropositionSqlModel } from '../../../src/infrastructure/sequelize/models/orientation-proposition.sql-model'
+import { ReferentielRomeFicheMetierSqlModel } from '../../../src/infrastructure/sequelize/models/referentiel-rome-fiche-metier.sql-model'
+import { uneFicheMetierRomeDto } from '../../fixtures/sql-models/referentiel-rome.sql-model'
 
 let stats: SuiviJob
 
@@ -61,6 +65,10 @@ const idJeuneAUpdateSonConseillerInitial = 'push1'
 const idJeune2 = 'push2'
 const idJeune3 = 'push3'
 const idJeuneJamaisConnecteRecent = 'jamais-connecte-recent'
+const idExplorationASupprimer = '11111111-1111-4111-8111-111111111111'
+const idExplorationAGarder = '22222222-2222-4222-8222-222222222222'
+const idPropositionASupprimer = 'aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa'
+const idPropositionAGarder = 'bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb'
 const maintenant = uneDatetime()
 
 describe('NettoyerLesDonneesJobHandler', () => {
@@ -511,6 +519,62 @@ describe('NettoyerLesDonneesJobHandler', () => {
       }
     ])
 
+    // Given - Explorations d'orientation
+    await ReferentielRomeFicheMetierSqlModel.create(uneFicheMetierRomeDto())
+    await OrientationExplorationSqlModel.bulkCreate([
+      {
+        id: idExplorationASupprimer,
+        idJeune: idJeune2,
+        idInvite: null,
+        structure: 'MILO',
+        dispositif: 'CEJ',
+        versionAlgo: 'v0',
+        nbCandidates: 120,
+        entrees: { codesCentreInteret: ['1', '2', '3'] },
+        resultat: null,
+        dateCreation: maintenant.minus({ years: 2, days: 1 }).toJSDate(),
+        dateResultat: null
+      },
+      {
+        id: idExplorationAGarder,
+        idJeune: idJeune2,
+        idInvite: null,
+        structure: 'MILO',
+        dispositif: 'CEJ',
+        versionAlgo: 'v0',
+        nbCandidates: 120,
+        entrees: { codesCentreInteret: ['1', '2', '3'] },
+        resultat: null,
+        dateCreation: maintenant
+          .minus({ years: 2 })
+          .plus({ days: 1 })
+          .toJSDate(),
+        dateResultat: null
+      }
+    ])
+    await OrientationPropositionSqlModel.bulkCreate([
+      {
+        id: idPropositionASupprimer,
+        idExploration: idExplorationASupprimer,
+        ordre: 1,
+        codeRome: 'A1101',
+        dateMajFiche: maintenant.minus({ days: 2 }).toJSDate(),
+        raisons: ['1'],
+        decision: null,
+        dateDecision: null
+      },
+      {
+        id: idPropositionAGarder,
+        idExploration: idExplorationAGarder,
+        ordre: 1,
+        codeRome: 'A1101',
+        dateMajFiche: maintenant.minus({ days: 2 }).toJSDate(),
+        raisons: ['1'],
+        decision: null,
+        dateDecision: null
+      }
+    ])
+
     // When
     stats = await nettoyerLesDonneesJobHandler.handle()
   })
@@ -795,6 +859,28 @@ describe('NettoyerLesDonneesJobHandler', () => {
           }
         ).nombreEnvoisCommunicationSupprimes
       ).to.equal(2)
+    })
+  })
+
+  describe("explorations d'orientation", () => {
+    it('supprime les explorations créées il y a plus de 2 ans avec leurs propositions', async () => {
+      // Then
+      expect(
+        await OrientationExplorationSqlModel.findByPk(idExplorationASupprimer)
+      ).to.be.null()
+      expect(
+        await OrientationPropositionSqlModel.findByPk(idPropositionASupprimer)
+      ).to.be.null()
+      expect(
+        await OrientationExplorationSqlModel.findByPk(idExplorationAGarder)
+      ).not.to.be.null()
+      expect(
+        await OrientationPropositionSqlModel.findByPk(idPropositionAGarder)
+      ).not.to.be.null()
+      expect(
+        (stats.resultat as { nombreExplorationsOrientationSupprimees: number })
+          .nombreExplorationsOrientationSupprimees
+      ).to.equal(1)
     })
   })
 

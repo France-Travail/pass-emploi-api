@@ -44,6 +44,14 @@ module.exports = {
         name: 'idx_orientation_exploration_id_invite',
         transaction
       })
+      await queryInterface.addIndex(
+        'orientation_exploration',
+        ['date_creation'],
+        {
+          name: 'idx_orientation_exploration_date_creation',
+          transaction
+        }
+      )
 
       await queryInterface.createTable(
         'orientation_proposition',

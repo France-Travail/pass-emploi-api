@@ -26,6 +26,7 @@ import { JeuneInviteSqlModel } from '../../infrastructure/sequelize/models/jeune
 import { JeuneSqlModel } from '../../infrastructure/sequelize/models/jeune.sql-model'
 import { LogModificationRendezVousSqlModel } from '../../infrastructure/sequelize/models/log-modification-rendez-vous-sql.model'
 import { NotificationJeuneSqlModel } from '../../infrastructure/sequelize/models/notification-jeune.sql-model'
+import { OrientationExplorationSqlModel } from '../../infrastructure/sequelize/models/orientation-exploration.sql-model'
 import { RechercheSqlModel } from '../../infrastructure/sequelize/models/recherche.sql-model'
 import { RendezVousSqlModel } from '../../infrastructure/sequelize/models/rendez-vous.sql-model'
 import { SuiviJobSqlModel } from '../../infrastructure/sequelize/models/suivi-job.sql-model'
@@ -75,6 +76,7 @@ export class NettoyerLesDonneesJobHandler extends JobHandler {
     let nombreComptageJeuneSupprimes = -1
     let nombreActualitesMiloSupprimees = -1
     let nombreEnvoisCommunicationSupprimes = -1
+    let nombreExplorationsOrientationSupprimees = -1
 
     try {
       const jeunes = await JeuneSqlModel.findAll({
@@ -365,6 +367,16 @@ export class NettoyerLesDonneesJobHandler extends JobHandler {
       nbErreurs++
     }
 
+    try {
+      nombreExplorationsOrientationSupprimees =
+        await OrientationExplorationSqlModel.destroy({
+          where: dateCreationSuperieureADeuxAns(maintenant)
+        })
+    } catch (e) {
+      this.logger.warn(e)
+      nbErreurs++
+    }
+
     return {
       jobType: this.jobType,
       nbErreurs,
@@ -392,7 +404,8 @@ export class NettoyerLesDonneesJobHandler extends JobHandler {
         nombreRecherchesSupprimees,
         nombreComptageJeuneSupprimes,
         nombreActualitesMiloSupprimees,
-        nombreEnvoisCommunicationSupprimes
+        nombreEnvoisCommunicationSupprimes,
+        nombreExplorationsOrientationSupprimees
       }
     }
   }
