@@ -50,6 +50,9 @@ import { PlanActionObjectifSqlModel } from './plan-action-objectif.sql-model'
 import { PlanActionTacheSqlModel } from './plan-action-tache.sql-model'
 import { ReferentielPlanActionServiceSqlModel } from './referentiel-plan-action-service.sql-model'
 import { ReferentielPlanActionSolutionSqlModel } from './referentiel-plan-action-solution.sql-model'
+import { ReferentielRomeFicheMetierSqlModel } from './referentiel-rome-fiche-metier.sql-model'
+import { ReferentielRomeCentreInteretSqlModel } from './referentiel-rome-centre-interet.sql-model'
+import { ReferentielRomeFicheMetierCentreInteretSqlModel } from './referentiel-rome-fiche-metier-centre-interet.sql-model'
 
 export const sqlModels = [
   ConseillerSqlModel,
@@ -94,6 +97,9 @@ export const sqlModels = [
   PlanActionSqlModel,
   PlanActionObjectifSqlModel,
   PlanActionTacheSqlModel,
+  ReferentielRomeFicheMetierSqlModel,
+  ReferentielRomeCentreInteretSqlModel,
+  ReferentielRomeFicheMetierCentreInteretSqlModel,
   FonctionnaliteSqlModel,
   PopulationSqlModel,
   PopulationConseillerSqlModel,
