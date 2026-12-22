@@ -22,6 +22,8 @@ import { StubbedClass, stubClass } from '../../utils'
 import { ensureUserAuthenticationFailsIfInvalid } from '../../utils/ensure-user-authentication-fails-if-invalid'
 import { getApplicationWithStubbedDependencies } from '../../utils/module-for-testing'
 import { Profil } from '../../../src/domain/profil'
+import { GetQuestionsOrientationQueryHandler } from '../../../src/application/queries/get-questions-orientation.query.handler'
+import { QuestionsOrientationQueryModel } from '../../../src/application/queries/query-models/orientation.query-model'
 import { GetStructuresAccompagnementQueryHandler } from '../../../src/application/queries/get-structures-accompagnement.query.handler'
 import {
   StructureAccompagnementQueryModel,
@@ -37,6 +39,7 @@ let getActionsPredefiniesQueryHandler: StubbedClass<GetActionsPredefiniesQueryHa
 let getMetiersRomeQueryHandler: StubbedClass<GetMetiersRomeQueryHandler>
 let getCatalogueDemarchesQueryHandler: StubbedClass<GetCatalogueDemarchesQueryHandler>
 let getStructuresAccompagnementQueryHandler: StubbedClass<GetStructuresAccompagnementQueryHandler>
+let getQuestionsOrientationQueryHandler: StubbedClass<GetQuestionsOrientationQueryHandler>
 
 describe('ReferentielsController', () => {
   getCommunesEtDepartementsQueryHandler = stubClass(
@@ -81,6 +84,9 @@ describe('ReferentielsController', () => {
     )
     getStructuresAccompagnementQueryHandler = app.get(
       GetStructuresAccompagnementQueryHandler
+    )
+    getQuestionsOrientationQueryHandler = app.get(
+      GetQuestionsOrientationQueryHandler
     )
   })
 
@@ -482,5 +488,27 @@ describe('ReferentielsController', () => {
       'get',
       '/referentiels/structures-accompagnement?type=MILO&codeInsee=31555&codePostal=31000'
     )
+  })
+
+  describe('GET /referentiels/orientation/questions', () => {
+    it('renvoie les questions sans authentification', async () => {
+      // Given
+      const questions: QuestionsOrientationQueryModel = {
+        nbMinimumChoix: 3,
+        questions: ['AIMES_FAIRE', 'T_ATTIRE', 'COMPTE_POUR_TOI'].map(code => ({
+          code,
+          titre: `Titre ${code}`,
+          pastilles: [{ codeCentreInteret: '27', libelle: 'Cuisiner' }]
+        }))
+      }
+      getQuestionsOrientationQueryHandler.execute.resolves(questions)
+
+      // When
+      await request(app.getHttpServer())
+        .get('/referentiels/orientation/questions')
+        // Then
+        .expect(HttpStatus.OK)
+        .expect(questions)
+    })
   })
 })

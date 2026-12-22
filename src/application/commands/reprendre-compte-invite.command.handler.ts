@@ -30,6 +30,10 @@ import {
   JeuneInviteRepositoryToken
 } from '../../domain/jeune/jeune-invite'
 import {
+  Exploration,
+  ExplorationRepositoryToken
+} from '../../domain/orientation/exploration'
+import {
   PlanAction,
   PlanActionRepositoryToken
 } from '../../domain/plan-action/plan-action'
@@ -68,6 +72,8 @@ export class ReprendreCompteInviteCommandHandler extends CommandHandler<
     private readonly planActionRepository: PlanAction.Repository,
     @Inject(ReferentielPlanActionRepositoryToken)
     private readonly referentielRepository: ReferentielPlanAction.Repository,
+    @Inject(ExplorationRepositoryToken)
+    private readonly explorationRepository: Exploration.Repository,
     private readonly evenementService: EvenementService,
     private readonly dateService: DateService,
     @Inject(TransactionServiceToken)
@@ -151,6 +157,10 @@ export class ReprendreCompteInviteCommandHandler extends CommandHandler<
       datePremiereUtilisation: invite.dateCreation,
       dateSignatureCGU: invite.dateSignatureCGU
     })
+    await this.explorationRepository.rattacherAuJeune(
+      invite.id,
+      jeuneConnecte.id
+    )
     if (command.plan) {
       await this.enregistrerPlan(
         jeuneConnecte,

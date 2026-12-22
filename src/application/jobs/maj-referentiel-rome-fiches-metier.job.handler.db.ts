@@ -58,7 +58,7 @@ export class MajReferentielRomeFichesMetierJobHandler extends JobParLotsHandler<
     private readonly poleEmploiClient: PoleEmploiClient,
     @Inject(SequelizeInjectionToken) private readonly sequelize: Sequelize,
     @Inject(CodesCentresInteretRequisToken)
-    private readonly codesCentresInteretRequis: string[]
+    private readonly codesCentresInteretRequis: readonly string[]
   ) {
     super(
       Planificateur.JobType.MAJ_REFERENTIEL_ROME_FICHES_METIER,

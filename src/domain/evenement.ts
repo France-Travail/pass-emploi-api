@@ -182,6 +182,7 @@ export namespace Evenement {
     ACTUALITE_MILO_CONSULTATION = 'ACTUALITE_MILO_CONSULTATION',
     PLAN_ACTION_GENERE = 'PLAN_ACTION_GENERE',
     PLAN_ACTION_CONSULTATION = 'PLAN_ACTION_CONSULTATION',
+    ORIENTATION_EXPLORATION_CREEE = 'ORIENTATION_EXPLORATION_CREEE',
     ACTION_CREEE_PLAN_ACTION = 'ACTION_CREEE_PLAN_ACTION'
   }
 
@@ -945,6 +946,10 @@ const evenements: {
   [Evenement.Code.PLAN_ACTION_CONSULTATION]: {
     categorie: "Plan d'action",
     action: 'Consultation'
+  },
+  [Evenement.Code.ORIENTATION_EXPLORATION_CREEE]: {
+    categorie: 'Orientation',
+    action: 'Exploration'
   },
   [Evenement.Code.ACTION_CREEE_PLAN_ACTION]: {
     categorie: 'Action',
