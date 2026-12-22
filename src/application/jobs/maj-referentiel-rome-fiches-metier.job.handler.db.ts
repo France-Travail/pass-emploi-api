@@ -31,7 +31,8 @@ import {
 } from './mappers/referentiel-rome-fiche-metier.mapper'
 
 export const TAILLE_LOT_IMPORT_FICHES_ROME = 100
-export const PAUSE_ENTRE_APPELS_FICHES_ROME_MS = 125
+// Quota de l'API ROME de France Travail en prod : 1 req/s (la recette en accepte davantage)
+export const PAUSE_ENTRE_APPELS_FICHES_ROME_MS = 1000
 
 type RecuperationFiche =
   | { statut: 'recuperee'; fiche: FicheMetierRomeDto }

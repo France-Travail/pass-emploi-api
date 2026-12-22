@@ -684,14 +684,14 @@ describe('MajReferentielRomeFichesMetierJobHandler', () => {
       await lancerLImport()
 
       // Then
-      expect(PAUSE_ENTRE_APPELS_FICHES_ROME_MS).to.equal(125)
+      expect(PAUSE_ENTRE_APPELS_FICHES_ROME_MS).to.equal(1000)
       expect(evenements).to.deep.equal([
         'appel',
-        'pause 125',
+        'pause 1000',
         'appel',
-        'pause 125',
+        'pause 1000',
         'appel',
-        'pause 125'
+        'pause 1000'
       ])
     })
 
