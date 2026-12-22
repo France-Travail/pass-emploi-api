@@ -18,7 +18,7 @@ export namespace AlgoOrientation {
   }
 
   export interface Proposition {
-    codeRome: string
+    fiche: ReferentielRome.FicheCandidate
     raisons: string[]
   }
 }
@@ -35,13 +35,13 @@ export class AlgoOrientationV0 implements AlgoOrientation {
     const codesChoisis = new Set(demande.codesCentreInteret)
     const fichesLiees = fiches
       .map(fiche => ({
-        codeRome: fiche.codeRome,
+        fiche,
         raisons: fiche.codesCentreInteret.filter(code => codesChoisis.has(code))
       }))
-      .filter(fiche => fiche.raisons.length > 0)
+      .filter(proposition => proposition.raisons.length > 0)
       // Trier avant de tirer : la base ne garantit pas l'ordre des lignes, et
       // la même graine doit rejouer le même tirage
-      .sort((a, b) => a.codeRome.localeCompare(b.codeRome))
+      .sort((a, b) => a.fiche.codeRome.localeCompare(b.fiche.codeRome))
 
     return tirerSansRemise(
       fichesLiees,

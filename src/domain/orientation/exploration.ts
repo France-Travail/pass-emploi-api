@@ -125,9 +125,6 @@ export namespace Exploration {
       fichesCandidates: ReferentielRome.FicheCandidate[]
     ): Exploration {
       const graine = randomInt(2 ** 31)
-      const datesMajParCodeRome = new Map(
-        fichesCandidates.map(fiche => [fiche.codeRome, fiche.dateMaj])
-      )
       const propositionsDeLAlgo = this.algo.proposer(
         { codesCentreInteret: entrees.codesCentreInteret, graine },
         fichesCandidates
@@ -145,8 +142,8 @@ export namespace Exploration {
         propositions: propositionsDeLAlgo.map((proposition, index) => ({
           id: this.idService.uuid(),
           ordre: index + 1,
-          codeRome: proposition.codeRome,
-          dateMajFiche: datesMajParCodeRome.get(proposition.codeRome)!,
+          codeRome: proposition.fiche.codeRome,
+          dateMajFiche: proposition.fiche.dateMaj,
           raisons: proposition.raisons
         }))
       }

@@ -4,6 +4,7 @@ import { QueryHandler } from '../../building-blocks/types/query-handler'
 import { emptySuccess, Result } from '../../building-blocks/types/result'
 import { QUESTIONS_ORIENTATION } from '../../domain/orientation/pastilles'
 import { TOUT_PROFIL } from '../../domain/profil'
+import { toQuestionOrientationQueryModel } from './query-mappers/orientation.query-mapper'
 import { QuestionOrientationQueryModel } from './query-models/orientation.query-model'
 
 @Injectable()
@@ -18,14 +19,7 @@ export class GetQuestionsOrientationQueryHandler extends QueryHandler<
   }
 
   async handle(_query: Query): Promise<QuestionOrientationQueryModel[]> {
-    return QUESTIONS_ORIENTATION.map(question => ({
-      code: question.code,
-      titre: question.titre,
-      pastilles: question.pastilles.map(pastille => ({
-        codeCentreInteret: pastille.codeCentreInteret,
-        libelle: pastille.libelle
-      }))
-    }))
+    return QUESTIONS_ORIENTATION.map(toQuestionOrientationQueryModel)
   }
 
   async authorize(): Promise<Result> {

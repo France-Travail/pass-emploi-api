@@ -36,7 +36,7 @@ describe('AlgoOrientationV0', () => {
 
     // Then
     expect(propositions).to.have.length(AlgoOrientationV0.NB_PROPOSITIONS)
-    expect(new Set(propositions.map(p => p.codeRome)).size).to.equal(10)
+    expect(new Set(propositions.map(p => p.fiche.codeRome)).size).to.equal(10)
   })
 
   it('propose tout le vivier quand il a moins de 10 fiches', () => {
@@ -47,7 +47,7 @@ describe('AlgoOrientationV0', () => {
     )
 
     // Then
-    expect(propositions.map(p => p.codeRome).sort()).to.deep.equal([
+    expect(propositions.map(p => p.fiche.codeRome).sort()).to.deep.equal([
       'A0000',
       'A0001',
       'A0002',
@@ -99,15 +99,14 @@ describe('AlgoOrientationV0', () => {
 
   it("donne pour raisons les centres d'intérêt choisis que la fiche partage", () => {
     // When
+    const fiche = uneFiche('D1102', ['27', '14', '3'])
     const propositions = algo.proposer(
       { codesCentreInteret: ['27', '14', '17'], graine: 42 },
-      [uneFiche('D1102', ['27', '14', '3'])]
+      [fiche]
     )
 
     // Then
-    expect(propositions).to.deep.equal([
-      { codeRome: 'D1102', raisons: ['27', '14'] }
-    ])
+    expect(propositions).to.deep.equal([{ fiche, raisons: ['27', '14'] }])
   })
 
   it("écarte une fiche qui ne partage aucun centre d'intérêt choisi", () => {
@@ -118,6 +117,6 @@ describe('AlgoOrientationV0', () => {
     )
 
     // Then
-    expect(propositions.map(p => p.codeRome)).to.deep.equal(['D1102'])
+    expect(propositions.map(p => p.fiche.codeRome)).to.deep.equal(['D1102'])
   })
 })

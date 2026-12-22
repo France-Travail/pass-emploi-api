@@ -46,8 +46,7 @@ export class PropositionOrientationQueryModel {
   @ApiProperty({
     type: String,
     nullable: true,
-    description:
-      'Texte ROME brut : une accroche, puis une activité par ligne (séparateur \\n)'
+    description: 'Texte ROME brut : une accroche, puis une activité par ligne'
   })
   definition: string | null
 

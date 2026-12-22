@@ -201,8 +201,8 @@ describe('Exploration', () => {
         { codeRome: 'A1101', dateMaj: maintenant, codesCentreInteret: ['17'] }
       ]
       algo.proposer.returns([
-        { codeRome: 'G1602', raisons: ['14'] },
-        { codeRome: 'D1102', raisons: ['27'] }
+        { fiche: fiches[1], raisons: ['14'] },
+        { fiche: fiches[0], raisons: ['27'] }
       ])
       const entrees = { codesCentreInteret: ['27', '14', '17'] }
 

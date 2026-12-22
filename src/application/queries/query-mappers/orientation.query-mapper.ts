@@ -1,14 +1,31 @@
 import { Exploration } from '../../../domain/orientation/exploration'
-import { libelleDeLaPastille } from '../../../domain/orientation/pastilles'
+import {
+  libelleDeLaPastille,
+  Pastilles
+} from '../../../domain/orientation/pastilles'
 import { ReferentielRome } from '../../../domain/orientation/referentiel-rome'
 import {
   ExplorationOrientationQueryModel,
   PastilleOrientationQueryModel,
-  PropositionOrientationQueryModel
+  PropositionOrientationQueryModel,
+  QuestionOrientationQueryModel
 } from '../query-models/orientation.query-model'
 
 const URL_FICHE_METIERSCOPE =
   'https://candidat.francetravail.fr/metierscope/fiche-metier/'
+
+export function toQuestionOrientationQueryModel(
+  question: Pastilles.Question
+): QuestionOrientationQueryModel {
+  return {
+    code: question.code,
+    titre: question.titre,
+    pastilles: question.pastilles.map(({ codeCentreInteret, libelle }) => ({
+      codeCentreInteret,
+      libelle
+    }))
+  }
+}
 
 export function toExplorationOrientationQueryModel(
   exploration: Exploration,
