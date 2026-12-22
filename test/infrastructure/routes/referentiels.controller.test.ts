@@ -23,7 +23,7 @@ import { ensureUserAuthenticationFailsIfInvalid } from '../../utils/ensure-user-
 import { getApplicationWithStubbedDependencies } from '../../utils/module-for-testing'
 import { Profil } from '../../../src/domain/profil'
 import { GetQuestionsOrientationQueryHandler } from '../../../src/application/queries/get-questions-orientation.query.handler'
-import { QuestionOrientationQueryModel } from '../../../src/application/queries/query-models/orientation.query-model'
+import { QuestionsOrientationQueryModel } from '../../../src/application/queries/query-models/orientation.query-model'
 import { GetStructuresAccompagnementQueryHandler } from '../../../src/application/queries/get-structures-accompagnement.query.handler'
 import {
   StructureAccompagnementQueryModel,
@@ -493,15 +493,14 @@ describe('ReferentielsController', () => {
   describe('GET /referentiels/orientation/questions', () => {
     it('renvoie les questions sans authentification', async () => {
       // Given
-      const questions: QuestionOrientationQueryModel[] = [
-        'AIMES_FAIRE',
-        'T_ATTIRE',
-        'COMPTE_POUR_TOI'
-      ].map(code => ({
-        code,
-        titre: `Titre ${code}`,
-        pastilles: [{ codeCentreInteret: '27', libelle: 'Cuisiner' }]
-      }))
+      const questions: QuestionsOrientationQueryModel = {
+        nbMinimumChoix: 3,
+        questions: ['AIMES_FAIRE', 'T_ATTIRE', 'COMPTE_POUR_TOI'].map(code => ({
+          code,
+          titre: `Titre ${code}`,
+          pastilles: [{ codeCentreInteret: '27', libelle: 'Cuisiner' }]
+        }))
+      }
       getQuestionsOrientationQueryHandler.execute.resolves(questions)
 
       // When

@@ -25,7 +25,7 @@ import {
 import { AgenceQueryModel } from '../../application/queries/query-models/agence.query-model'
 import { CommunesEtDepartementsQueryModel } from '../../application/queries/query-models/communes-et-departements.query-model'
 import { MotifSuppressionJeuneQueryModel } from '../../application/queries/query-models/jeunes.query-model'
-import { QuestionOrientationQueryModel } from '../../application/queries/query-models/orientation.query-model'
+import { QuestionsOrientationQueryModel } from '../../application/queries/query-models/orientation.query-model'
 import { MetiersRomeQueryModel } from '../../application/queries/query-models/metiers-rome.query-model'
 import { TypeRendezVousQueryModel } from '../../application/queries/query-models/rendez-vous.query-model'
 import { StructureAccompagnementQueryModel } from '../../application/queries/query-models/structures-accompagnement.query-model'
@@ -100,10 +100,9 @@ export class ReferentielsController {
   @Get('orientation/questions')
   @Public()
   @ApiResponse({
-    type: QuestionOrientationQueryModel,
-    isArray: true
+    type: QuestionsOrientationQueryModel
   })
-  async getQuestionsOrientation(): Promise<QuestionOrientationQueryModel[]> {
+  async getQuestionsOrientation(): Promise<QuestionsOrientationQueryModel> {
     return this.getQuestionsOrientationQueryHandler.execute({})
   }
 

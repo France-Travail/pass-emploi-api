@@ -19,6 +19,17 @@ export class QuestionOrientationQueryModel {
   pastilles: PastilleOrientationQueryModel[]
 }
 
+export class QuestionsOrientationQueryModel {
+  @ApiProperty({
+    description:
+      'Nombre minimal de pastilles à choisir, toutes questions confondues, pour lancer une exploration'
+  })
+  nbMinimumChoix: number
+
+  @ApiProperty({ type: QuestionOrientationQueryModel, isArray: true })
+  questions: QuestionOrientationQueryModel[]
+}
+
 export class ContexteTravailQueryModel {
   @ApiProperty({
     description:
