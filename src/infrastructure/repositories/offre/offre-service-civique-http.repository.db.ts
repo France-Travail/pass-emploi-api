@@ -44,6 +44,7 @@ export class OffreServiceCiviqueHttpSqlRepository
       ville: offre.ville,
       organisation: offre.organisation,
       dateDeDebut: offre.dateDeDebut,
+      typeMission: offre.typeMission ?? null,
       dateCreation: dateCreation.toJSDate(),
       dateCandidature: dateCandidature?.toJSDate()
     })
@@ -87,6 +88,7 @@ export interface OffreEngagementDto {
   _id: string
   title: string
   domain: string
+  type?: string
   publisherId?: string
   publisherName?: string
   publisherUrl?: string
@@ -122,6 +124,16 @@ export interface OffreEngagementDto {
     lat: number
   }
   remote?: string
+  schedule?: string | null
+  places?: number | null
+  requirements?: string[]
+  audience?: string[]
+  openToMinors?: string | null
+  reducedMobilityAccessible?: string | null
+  compensationAmount?: number | null
+  compensationAmountMax?: number | null
+  compensationUnit?: string | null
+  compensationType?: string | null
   deleted?: boolean
   createdAt?: string
   updatedAt?: string

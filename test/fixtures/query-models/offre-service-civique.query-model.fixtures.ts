@@ -1,7 +1,10 @@
 import {
+  DetailOffreEngagementQueryModel,
   DetailServiceCiviqueQueryModel,
+  OffreEngagementQueryModel,
   ServiceCiviqueQueryModel
 } from '../../../src/application/queries/query-models/service-civique.query-model'
+import { Offre } from '../../../src/domain/offre/offre'
 
 export const offresServicesCiviqueQueryModel =
   (): ServiceCiviqueQueryModel[] => [uneOffreServiceCiviqueQueryModel()]
@@ -33,3 +36,22 @@ export const unDetailOffreServiceCiviqueQuerymodel =
     codePostal: '75018',
     descriptionOrganisation: 'description organisation'
   })
+
+export const uneOffreEngagementQueryModel = (
+  typeMission = Offre.Engagement.TypeMission.SERVICE_CIVIQUE
+): OffreEngagementQueryModel => ({
+  ...uneOffreServiceCiviqueQueryModel(),
+  typeMission,
+  aDistance: false
+})
+
+export const unDetailOffreEngagementQueryModel = (
+  typeMission = Offre.Engagement.TypeMission.SERVICE_CIVIQUE
+): DetailOffreEngagementQueryModel => ({
+  ...unDetailOffreServiceCiviqueQuerymodel(),
+  id: 'plopplop',
+  typeMission,
+  aDistance: false,
+  prerequis: [],
+  publicsAides: []
+})

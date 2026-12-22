@@ -1,19 +1,21 @@
 import { SinonSandbox } from 'sinon'
-import { DetailServiceCiviqueQueryModel } from 'src/application/queries/query-models/service-civique.query-model'
-import { GetDetailOffreServiceCiviqueQueryHandler } from '../../../src/application/queries/get-detail-offre-service-civique.query.handler'
+import { DetailOffreEngagementQueryModel } from 'src/application/queries/query-models/service-civique.query-model'
+import { GetDetailOffreEngagementQueryHandler } from '../../../src/application/queries/get-detail-offre-engagement.query.handler'
 import { NonTrouveError } from '../../../src/building-blocks/types/domain-error'
 import { failure, success } from '../../../src/building-blocks/types/result'
 import { Evenement, EvenementService } from '../../../src/domain/evenement'
+import { Offre } from '../../../src/domain/offre/offre'
 import { EngagementClient } from '../../../src/infrastructure/clients/engagement-client'
 import {
   unUtilisateurConseiller,
   unUtilisateurJeune
 } from '../../fixtures/authentification.fixture'
 import { uneOffreServiceCiviqueDto } from '../../fixtures/offre-service-civique.fixture'
+import { unDetailOffreEngagementQueryModel } from '../../fixtures/query-models/offre-service-civique.query-model.fixtures'
 import { createSandbox, expect, StubbedClass, stubClass } from '../../utils'
 
-describe('GetDetailServiceCiviqueQuery', () => {
-  let getDetailServiceCiviqueQueryHandler: GetDetailOffreServiceCiviqueQueryHandler
+describe('GetDetailOffreEngagementQueryHandler', () => {
+  let getDetailServiceCiviqueQueryHandler: GetDetailOffreEngagementQueryHandler
   let serviceCiviqueClient: StubbedClass<EngagementClient>
   let evenementService: StubbedClass<EvenementService>
   let sandbox: SinonSandbox
@@ -24,7 +26,7 @@ describe('GetDetailServiceCiviqueQuery', () => {
     evenementService = stubClass(EvenementService)
 
     getDetailServiceCiviqueQueryHandler =
-      new GetDetailOffreServiceCiviqueQueryHandler(
+      new GetDetailOffreEngagementQueryHandler(
         serviceCiviqueClient,
         evenementService
       )
@@ -45,7 +47,22 @@ describe('GetDetailServiceCiviqueQuery', () => {
         config: {} as never,
         data: {
           ok: true,
-          data: uneOffreServiceCiviqueDto()
+          data: {
+            ...uneOffreServiceCiviqueDto(),
+            type: 'benevolat',
+            remote: 'possible',
+            schedule: '2 heures par semaine',
+            activity: 'Mentorat parrainage',
+            places: 3,
+            requirements: ['Être patient'],
+            audience: ['children'],
+            openToMinors: 'no',
+            reducedMobilityAccessible: 'yes',
+            compensationAmount: 60,
+            compensationAmountMax: 130,
+            compensationUnit: 'day',
+            compensationType: 'gross'
+          }
         }
       })
 
@@ -58,7 +75,9 @@ describe('GetDetailServiceCiviqueQuery', () => {
       expect(serviceCiviqueClient.get).to.have.been.calledWithExactly(
         'v0/mission/unId'
       )
-      const offreEngagement: DetailServiceCiviqueQueryModel = {
+      const offreEngagement: DetailOffreEngagementQueryModel = {
+        id: 'unId',
+        typeMission: Offre.Engagement.TypeMission.BENEVOLAT,
         titre: 'unTitre',
         dateDeDebut: '2022-02-17T10:00:00.000Z',
         dateDeFin: '2022-07-17T10:00:00.000Z',
@@ -72,9 +91,55 @@ describe('GetDetailServiceCiviqueQuery', () => {
         codeDepartement: '75',
         description: 'offre très intéressante',
         codePostal: '75018',
-        descriptionOrganisation: 'description'
+        descriptionOrganisation: 'description',
+        aDistance: true,
+        rythme: '2 heures par semaine',
+        activite: 'Mentorat parrainage',
+        nombrePlaces: 3,
+        prerequis: ['Être patient'],
+        publicsAides: ['children'],
+        ouvertAuxMineurs: false,
+        accessiblePMR: true,
+        indemnisation: {
+          montant: 60,
+          montantMax: 130,
+          unite: 'day',
+          type: 'gross'
+        }
       }
       expect(result).to.be.deep.equal(success(offreEngagement))
+    })
+
+    it("n'invente pas les informations absentes", async () => {
+      // Given
+      serviceCiviqueClient.get.resolves({
+        status: 200,
+        statusText: 'OK',
+        headers: {},
+        config: {} as never,
+        data: {
+          ok: true,
+          data: {
+            ...uneOffreServiceCiviqueDto(),
+            openToMinors: null,
+            compensationAmount: null
+          }
+        }
+      })
+
+      // When
+      const result = await getDetailServiceCiviqueQueryHandler.handle({
+        idOffre: 'unId'
+      })
+
+      // Then
+      expect(result._isSuccess && result.data).to.deep.include({
+        aDistance: false,
+        prerequis: [],
+        publicsAides: [],
+        ouvertAuxMineurs: undefined,
+        indemnisation: undefined
+      })
     })
 
     it('quand l"offre n"existe pas', async () => {
@@ -109,10 +174,33 @@ describe('GetDetailServiceCiviqueQuery', () => {
       // Given
       const utilisateur = unUtilisateurConseiller()
       // When
-      await getDetailServiceCiviqueQueryHandler.monitor(utilisateur)
+      await getDetailServiceCiviqueQueryHandler.monitor(
+        utilisateur,
+        { idOffre: 'unId' },
+        success(unDetailOffreEngagementQueryModel())
+      )
       // Then
       expect(evenementService.creer).to.have.been.calledWithExactly(
         Evenement.Code.OFFRE_SERVICE_CIVIQUE_AFFICHE,
+        utilisateur
+      )
+    })
+    it('enregistre un évènement d‘engagement pour une mission de bénévolat', async () => {
+      // Given
+      const utilisateur = unUtilisateurConseiller()
+      // When
+      await getDetailServiceCiviqueQueryHandler.monitor(
+        utilisateur,
+        { idOffre: 'unId' },
+        success(
+          unDetailOffreEngagementQueryModel(
+            Offre.Engagement.TypeMission.BENEVOLAT
+          )
+        )
+      )
+      // Then
+      expect(evenementService.creer).to.have.been.calledWithExactly(
+        Evenement.Code.OFFRE_ENGAGEMENT_AFFICHEE,
         utilisateur
       )
     })
@@ -120,7 +208,9 @@ describe('GetDetailServiceCiviqueQuery', () => {
       // Given
       const utilisateur = unUtilisateurJeune()
       // When
-      await getDetailServiceCiviqueQueryHandler.monitor(utilisateur)
+      await getDetailServiceCiviqueQueryHandler.monitor(utilisateur, {
+        idOffre: 'unId'
+      })
       // Then
       expect(evenementService.creer).to.not.have.been.called()
     })

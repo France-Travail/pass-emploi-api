@@ -117,6 +117,8 @@ export namespace Evenement {
     OFFRE_SERVICE_CIVIQUE_CANDIDATURE_CONFIRMEE = 'OFFRE_SERVICE_CIVIQUE_CANDIDATURE_CONFIRMEE',
     OFFRE_SERVICE_CIVIQUE_SAUVEGARDEE = 'OFFRE_SERVICE_CIVIQUE_SAUVEGARDEE',
     OFFRE_SERVICE_CIVIQUE_RECHERCHEE = 'OFFRE_SERVICE_CIVIQUE_RECHERCHEE',
+    OFFRE_ENGAGEMENT_RECHERCHEE = 'OFFRE_ENGAGEMENT_RECHERCHEE',
+    OFFRE_ENGAGEMENT_AFFICHEE = 'OFFRE_ENGAGEMENT_AFFICHEE',
     PIECE_JOINTE_CONSEILLER_TELECHARGEE = 'PIECE_JOINTE_CONSEILLER_TELECHARGEE',
     PIECE_JOINTE_BENEFICIAIRE_TELECHARGEE = 'PIECE_JOINTE_BENEFICIAIRE_TELECHARGEE',
     RDV_CREE = 'RDV_CREE',
@@ -628,6 +630,16 @@ const evenements: {
     categorie: 'Offre',
     action: 'Recherche',
     nom: 'Service Civique'
+  },
+  [Evenement.Code.OFFRE_ENGAGEMENT_RECHERCHEE]: {
+    categorie: 'Offre',
+    action: 'Recherche',
+    nom: 'Engagement'
+  },
+  [Evenement.Code.OFFRE_ENGAGEMENT_AFFICHEE]: {
+    categorie: 'Offre',
+    action: 'Détail',
+    nom: 'Engagement'
   },
   [Evenement.Code.SUIVI_POLE_EMPLOI]: {
     categorie: 'Suivi',

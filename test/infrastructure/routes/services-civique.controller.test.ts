@@ -1,49 +1,46 @@
 import { HttpStatus, INestApplication } from '@nestjs/common'
 import {
-  GetOffresServicesCiviqueQueryHandler,
-  GetServicesCiviqueQuery
-} from 'src/application/queries/get-offres-services-civique.query.handler'
+  GetOffresEngagementQueryHandler,
+  GetOffresEngagementQuery
+} from 'src/application/queries/get-offres-engagement.query.handler'
 import * as request from 'supertest'
 import {
-  GetDetailOffreServiceCiviqueQuery,
-  GetDetailOffreServiceCiviqueQueryHandler
-} from '../../../src/application/queries/get-detail-offre-service-civique.query.handler'
-import {
-  DetailServiceCiviqueQueryModel,
-  ServiceCiviqueQueryModel
-} from '../../../src/application/queries/query-models/service-civique.query-model'
+  GetDetailOffreEngagementQuery,
+  GetDetailOffreEngagementQueryHandler
+} from '../../../src/application/queries/get-detail-offre-engagement.query.handler'
 import {
   ErreurHttp,
   NonTrouveError
 } from '../../../src/building-blocks/types/domain-error'
 import { failure, success } from '../../../src/building-blocks/types/result'
+import { Offre } from '../../../src/domain/offre/offre'
 import { unHeaderAuthorization } from '../../fixtures/authentification.fixture'
 import {
   offresServicesCiviqueQueryModel,
-  unDetailOffreServiceCiviqueQuerymodel
+  unDetailOffreEngagementQueryModel,
+  unDetailOffreServiceCiviqueQuerymodel,
+  uneOffreEngagementQueryModel
 } from '../../fixtures/query-models/offre-service-civique.query-model.fixtures'
 import { expect, StubbedClass } from '../../utils'
 import { ensureUserAuthenticationFailsIfInvalid } from '../../utils/ensure-user-authentication-fails-if-invalid'
 import { getApplicationWithStubbedDependencies } from '../../utils/module-for-testing'
 
 describe('ServicesCiviqueController', () => {
-  let getServicesCiviqueQueryHandler: StubbedClass<GetOffresServicesCiviqueQueryHandler>
-  let getDetailServiceCiviqueQueryHandler: StubbedClass<GetDetailOffreServiceCiviqueQueryHandler>
+  let getServicesCiviqueQueryHandler: StubbedClass<GetOffresEngagementQueryHandler>
+  let getDetailServiceCiviqueQueryHandler: StubbedClass<GetDetailOffreEngagementQueryHandler>
   let app: INestApplication
 
   before(async () => {
     app = await getApplicationWithStubbedDependencies()
-    getServicesCiviqueQueryHandler = app.get(
-      GetOffresServicesCiviqueQueryHandler
-    )
+    getServicesCiviqueQueryHandler = app.get(GetOffresEngagementQueryHandler)
     getDetailServiceCiviqueQueryHandler = app.get(
-      GetDetailOffreServiceCiviqueQueryHandler
+      GetDetailOffreEngagementQueryHandler
     )
   })
 
   describe('GET /services-civique', () => {
     describe('quand tout va bien', () => {
-      it('recherche les services civiques et les renvoie tels quels', async () => {
+      it('recherche les services civiques et les renvoie sans le type de mission', async () => {
         // Given
         const findServicesCiviqueQuery = {
           page: '1',
@@ -55,7 +52,8 @@ describe('ServicesCiviqueController', () => {
           distance: '10',
           domaine: 'environnement'
         }
-        const expectedQuery: GetServicesCiviqueQuery = {
+        const expectedQuery: GetOffresEngagementQuery = {
+          typeMission: Offre.Engagement.TypeMission.SERVICE_CIVIQUE,
           page: 1,
           limit: 50,
           dateDeDebutMaximum: '2022-02-17T10:00:00Z',
@@ -66,13 +64,12 @@ describe('ServicesCiviqueController', () => {
           domaine: 'environnement'
         }
 
-        const serviceCiviqueQueryModels: ServiceCiviqueQueryModel[] =
-          offresServicesCiviqueQueryModel()
+        const serviceCiviqueQueryModels = offresServicesCiviqueQueryModel()
 
         getServicesCiviqueQueryHandler.execute.resolves(
           success({
-            pagination: { total: serviceCiviqueQueryModels.length },
-            results: serviceCiviqueQueryModels
+            pagination: { total: 1 },
+            results: [uneOffreEngagementQueryModel()]
           })
         )
 
@@ -135,7 +132,8 @@ describe('ServicesCiviqueController', () => {
           distance: '10',
           domaine: 'environnement'
         }
-        const expectedQuery: GetServicesCiviqueQuery = {
+        const expectedQuery: GetOffresEngagementQuery = {
+          typeMission: Offre.Engagement.TypeMission.SERVICE_CIVIQUE,
           page: 1,
           limit: 50,
           dateDeDebutMaximum: '2022-02-17T10:00:00Z',
@@ -146,13 +144,12 @@ describe('ServicesCiviqueController', () => {
           domaine: 'environnement'
         }
 
-        const serviceCiviqueQueryModels: ServiceCiviqueQueryModel[] =
-          offresServicesCiviqueQueryModel()
+        const serviceCiviqueQueryModels = offresServicesCiviqueQueryModel()
 
         getServicesCiviqueQueryHandler.execute.resolves(
           success({
-            pagination: { total: serviceCiviqueQueryModels.length },
-            results: serviceCiviqueQueryModels
+            pagination: { total: 1 },
+            results: [uneOffreEngagementQueryModel()]
           })
         )
 
@@ -205,17 +202,14 @@ describe('ServicesCiviqueController', () => {
   })
 
   describe('GET /services-civique/:idOffreEngagement', () => {
-    const query: GetDetailOffreServiceCiviqueQuery = {
+    const query: GetDetailOffreEngagementQuery = {
       idOffre: '1'
     }
     describe('quand tout va bien', () => {
-      it("fait appel à l'API services civique avec les bons paramètres", async () => {
+      it("renvoie le détail sans l'id ni le type de mission", async () => {
         // Given
-        const detailOffreEngagementQueryModel: DetailServiceCiviqueQueryModel =
-          unDetailOffreServiceCiviqueQuerymodel()
-
         getDetailServiceCiviqueQueryHandler.execute.resolves(
-          success(detailOffreEngagementQueryModel)
+          success(unDetailOffreEngagementQueryModel())
         )
 
         // When
@@ -224,6 +218,7 @@ describe('ServicesCiviqueController', () => {
           .set('authorization', unHeaderAuthorization())
           // Then
           .expect(HttpStatus.OK)
+          .expect(unDetailOffreServiceCiviqueQuerymodel())
       })
     })
     describe('quand il y a une failure http', () => {

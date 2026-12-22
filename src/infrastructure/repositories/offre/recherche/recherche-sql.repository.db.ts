@@ -7,7 +7,6 @@ import { DateTime } from 'luxon'
 import { GetOffresEmploiQuery } from '../../../../application/queries/get-offres-emploi.query.handler'
 import { CommuneSqlModel } from '../../../sequelize/models/commune.sql-model'
 import { SequelizeInjectionToken } from '../../../sequelize/providers'
-import { GetServicesCiviqueQuery } from '../../../../application/queries/get-offres-services-civique.query.handler'
 import { Offre } from '../../../../domain/offre/offre'
 
 @Injectable()
@@ -95,7 +94,7 @@ export class RechercheSqlRepository implements Recherche.Repository {
         latitude = criteres.lat
         break
       case Recherche.Type.OFFRES_SERVICES_CIVIQUE:
-        criteres = recherche.criteres as GetServicesCiviqueQuery
+        criteres = recherche.criteres as Recherche.ServiceCivique
         distance = criteres.distance ?? Offre.Recherche.DISTANCE_PAR_DEFAUT
         longitude = criteres.lon
         latitude = criteres.lat
@@ -255,7 +254,7 @@ export class RechercheSqlRepository implements Recherche.Repository {
   }
 
   async trouverLesRecherchesServicesCiviques(
-    query: GetServicesCiviqueQuery,
+    query: Recherche.ServiceCivique,
     limit: number,
     offset: number,
     dateDerniereRecherche: DateTime
@@ -264,6 +263,7 @@ export class RechercheSqlRepository implements Recherche.Repository {
       { type: Recherche.Type.OFFRES_SERVICES_CIVIQUE }
     ]
     filtres.push(
+      this.construireLeFiltreTypeMission(query),
       this.construireLeFiltreDomaine(query),
       this.construireLeFiltreDateDeDebut(query),
       this.construireLeFiltreDepuisLaDerniereRecherche(dateDerniereRecherche),
@@ -282,6 +282,25 @@ export class RechercheSqlRepository implements Recherche.Repository {
       }
     })
     return rechercheSqlModels.map(fromSqlToRecherche)
+  }
+
+  private construireLeFiltreTypeMission(
+    query: Offre.Recherche.ServiceCivique
+  ): WhereOptions {
+    // Une alerte porte un type ou une liste de types (volontariat) ; « @> »
+    // trouve le type dans les deux cas. Sans type, c'est du service civique.
+    const types = Offre.Engagement.versTypesMission(query.typeMission)
+    const correspondances: WhereOptions[] = types.map(type =>
+      Sequelize.literal(
+        `(criteres->'typeMission') @> ${this.sequelize.escape(
+          JSON.stringify(type)
+        )}::jsonb`
+      )
+    )
+    if (types.includes(Offre.Engagement.TypeMission.SERVICE_CIVIQUE)) {
+      correspondances.push(Sequelize.literal(`criteres->'typeMission' IS NULL`))
+    }
+    return { [Op.or]: correspondances }
   }
 
   private construireLeFiltreLocalisation(
@@ -343,7 +362,7 @@ export class RechercheSqlRepository implements Recherche.Repository {
   }
 
   private construireLeFiltreDomaine(
-    query: GetServicesCiviqueQuery
+    query: Recherche.ServiceCivique
   ): WhereOptions {
     if (query.domaine) {
       return {

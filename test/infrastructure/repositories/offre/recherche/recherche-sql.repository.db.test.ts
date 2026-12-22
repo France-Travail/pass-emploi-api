@@ -1,5 +1,6 @@
 import { DateTime } from 'luxon'
 import { Recherche } from 'src/domain/offre/recherche/recherche'
+import { Offre } from 'src/domain/offre/offre'
 import { CommuneSqlModel } from 'src/infrastructure/sequelize/models/commune.sql-model'
 import {
   communeColombes,
@@ -20,7 +21,6 @@ import { uneDatetime } from '../../../../fixtures/date.fixture'
 import { unConseillerDto } from '../../../../fixtures/sql-models/conseiller.sql-model'
 import { unJeuneDto } from '../../../../fixtures/sql-models/jeune.sql-model'
 import { expect } from '../../../../utils'
-import { GetServicesCiviqueQuery } from '../../../../../src/application/queries/get-offres-services-civique.query.handler'
 import { before } from 'mocha'
 import {
   DatabaseForTesting,
@@ -582,7 +582,7 @@ describe('RechercheSqlRepository', () => {
         describe("l'offre a une localisation quelconque", () => {
           it('ça matche', async () => {
             // When
-            const query: GetServicesCiviqueQuery = {
+            const query: Recherche.ServiceCivique = {
               lat: 1.2,
               lon: 2.3
             }
@@ -603,7 +603,7 @@ describe('RechercheSqlRepository', () => {
         describe("l'offre n'a pas de localisation", () => {
           it('ça matche', async () => {
             // When
-            const query: GetServicesCiviqueQuery = {}
+            const query: Recherche.ServiceCivique = {}
             const recherches =
               await rechercheSqlRepository.trouverLesRecherchesServicesCiviques(
                 query,
@@ -639,7 +639,7 @@ describe('RechercheSqlRepository', () => {
         describe("l'offre a localisation non matchante", () => {
           it('ça matche pas', async () => {
             // When
-            const queryAOrleans: GetServicesCiviqueQuery = {
+            const queryAOrleans: Recherche.ServiceCivique = {
               lat: 47.896350605224946,
               lon: 1.865196371096853
             }
@@ -660,7 +660,7 @@ describe('RechercheSqlRepository', () => {
         describe("l'offre a une localisation dans le périmètre", () => {
           it('ça matche', async () => {
             // When
-            const queryANanterre: GetServicesCiviqueQuery = {
+            const queryANanterre: Recherche.ServiceCivique = {
               lat: 48.88918462148984,
               lon: 2.213421481495165
             }
@@ -682,7 +682,7 @@ describe('RechercheSqlRepository', () => {
         describe("l'offre n'a pas de localisation", () => {
           it('ça matche pas', async () => {
             // When
-            const querySansLocalisation: GetServicesCiviqueQuery = {}
+            const querySansLocalisation: Recherche.ServiceCivique = {}
 
             const recherches =
               await rechercheSqlRepository.trouverLesRecherchesServicesCiviques(
@@ -719,7 +719,7 @@ describe('RechercheSqlRepository', () => {
         describe("l'offre a un domaine quelconque", () => {
           it('ça matche', async () => {
             // When
-            const query: GetServicesCiviqueQuery = {
+            const query: Recherche.ServiceCivique = {
               domaine: 'environnement'
             }
             const recherches =
@@ -739,7 +739,7 @@ describe('RechercheSqlRepository', () => {
         describe("l'offre n'a pas de domaine", () => {
           it('ça matche', async () => {
             // When
-            const query: GetServicesCiviqueQuery = {
+            const query: Recherche.ServiceCivique = {
               domaine: undefined
             }
             const recherches =
@@ -775,7 +775,7 @@ describe('RechercheSqlRepository', () => {
         describe("l'offre a un autre domaine", () => {
           it('ça matche pas', async () => {
             // When
-            const query: GetServicesCiviqueQuery = {
+            const query: Recherche.ServiceCivique = {
               domaine: 'environnement'
             }
             const recherches =
@@ -794,7 +794,7 @@ describe('RechercheSqlRepository', () => {
         describe("l'offre a le même domaine", () => {
           it('ça matche', async () => {
             // When
-            const query: GetServicesCiviqueQuery = {
+            const query: Recherche.ServiceCivique = {
               domaine: 'sport'
             }
             const recherches =
@@ -814,7 +814,7 @@ describe('RechercheSqlRepository', () => {
         describe("l'offre n'a pas de domaine", () => {
           it('ça matche pas', async () => {
             // When
-            const query: GetServicesCiviqueQuery = {}
+            const query: Recherche.ServiceCivique = {}
             const recherches =
               await rechercheSqlRepository.trouverLesRecherchesServicesCiviques(
                 query,
@@ -827,6 +827,109 @@ describe('RechercheSqlRepository', () => {
             expect(recherches.length).to.equal(0)
           })
         })
+      })
+    })
+
+    describe("type de mission d'engagement", () => {
+      const idAlerteServiceCiviqueHistorique =
+        '80b0a6fd-5c65-470f-8d2c-a2b500824e7a'
+      const idAlerteServiceCivique = '80b0a6fd-5c65-470f-8d2c-a2b500824e7b'
+      const idAlerteBenevolat = '80b0a6fd-5c65-470f-8d2c-a2b500824e7c'
+      const idAlerteVolontariat = '80b0a6fd-5c65-470f-8d2c-a2b500824e7d'
+
+      beforeEach(async () => {
+        // Given
+        await rechercheSqlRepository.save(
+          uneRecherche({
+            id: idAlerteServiceCiviqueHistorique,
+            idJeune,
+            type: Recherche.Type.OFFRES_SERVICES_CIVIQUE,
+            criteres: {}
+          })
+        )
+        await rechercheSqlRepository.save(
+          uneRecherche({
+            id: idAlerteServiceCivique,
+            idJeune,
+            type: Recherche.Type.OFFRES_SERVICES_CIVIQUE,
+            criteres: {
+              typeMission: Offre.Engagement.TypeMission.SERVICE_CIVIQUE
+            }
+          })
+        )
+        await rechercheSqlRepository.save(
+          uneRecherche({
+            id: idAlerteBenevolat,
+            idJeune,
+            type: Recherche.Type.OFFRES_SERVICES_CIVIQUE,
+            criteres: { typeMission: Offre.Engagement.TypeMission.BENEVOLAT }
+          })
+        )
+        await rechercheSqlRepository.save(
+          uneRecherche({
+            id: idAlerteVolontariat,
+            idJeune,
+            type: Recherche.Type.OFFRES_SERVICES_CIVIQUE,
+            criteres: {
+              typeMission: [
+                Offre.Engagement.TypeMission.VOLONTARIAT_SAPEURS_POMPIERS,
+                Offre.Engagement.TypeMission.VOLONTARIAT_RESERVE_OPERATIONNELLE
+              ]
+            }
+          })
+        )
+      })
+
+      it("une mission de service civique matche les alertes de service civique, y compris celles d'avant le type de mission", async () => {
+        // When
+        const recherches =
+          await rechercheSqlRepository.trouverLesRecherchesServicesCiviques(
+            { typeMission: Offre.Engagement.TypeMission.SERVICE_CIVIQUE },
+            100,
+            0,
+            uneDatetime()
+          )
+
+        // Then
+        expect(recherches.map(({ id }) => id).sort()).to.deep.equal([
+          idAlerteServiceCiviqueHistorique,
+          idAlerteServiceCivique
+        ])
+      })
+
+      it('une mission de bénévolat ne matche que les alertes de bénévolat', async () => {
+        // When
+        const recherches =
+          await rechercheSqlRepository.trouverLesRecherchesServicesCiviques(
+            { typeMission: Offre.Engagement.TypeMission.BENEVOLAT },
+            100,
+            0,
+            uneDatetime()
+          )
+
+        // Then
+        expect(recherches.map(({ id }) => id)).to.deep.equal([
+          idAlerteBenevolat
+        ])
+      })
+
+      it("une mission de volontariat matche l'alerte qui liste son type", async () => {
+        // When
+        const recherches =
+          await rechercheSqlRepository.trouverLesRecherchesServicesCiviques(
+            {
+              typeMission:
+                Offre.Engagement.TypeMission.VOLONTARIAT_RESERVE_OPERATIONNELLE
+            },
+            100,
+            0,
+            uneDatetime()
+          )
+
+        // Then
+        expect(recherches.map(({ id }) => id)).to.deep.equal([
+          idAlerteVolontariat
+        ])
       })
     })
 
@@ -850,7 +953,7 @@ describe('RechercheSqlRepository', () => {
         describe("l'offre a une date de début", () => {
           it('ça matche', async () => {
             // When
-            const query: GetServicesCiviqueQuery = {
+            const query: Recherche.ServiceCivique = {
               dateDeDebutMinimum: '2022-04-28T10:10:10'
             }
             const recherches =
@@ -870,7 +973,7 @@ describe('RechercheSqlRepository', () => {
         describe("l'offre n'a pas de date de début", () => {
           it('ça matche', async () => {
             // When
-            const query: GetServicesCiviqueQuery = {
+            const query: Recherche.ServiceCivique = {
               dateDeDebutMinimum: undefined
             }
             const recherches =
@@ -906,7 +1009,7 @@ describe('RechercheSqlRepository', () => {
         describe("l'offre a une date de début avant", () => {
           it('ça matche pas', async () => {
             // When
-            const query: GetServicesCiviqueQuery = {
+            const query: Recherche.ServiceCivique = {
               dateDeDebutMinimum: '2022-04-01T10:10:10'
             }
             const recherches =
@@ -925,7 +1028,7 @@ describe('RechercheSqlRepository', () => {
         describe("l'offre a une date de début après", () => {
           it('ça matche', async () => {
             // When
-            const query: GetServicesCiviqueQuery = {
+            const query: Recherche.ServiceCivique = {
               dateDeDebutMinimum: '2022-05-02T10:10:10'
             }
             const recherches =
@@ -945,7 +1048,7 @@ describe('RechercheSqlRepository', () => {
         describe("l'offre n'a pas de date de début", () => {
           it('ça matche pas', async () => {
             // When
-            const query: GetServicesCiviqueQuery = {
+            const query: Recherche.ServiceCivique = {
               dateDeDebutMinimum: undefined
             }
             const recherches =

@@ -35,6 +35,12 @@ export class FavorisQueryModel {
 
   @ApiProperty({ required: false })
   origine?: OrigineOffreEmploiQueryModel
+
+  @ApiPropertyOptional({
+    enum: Offre.Engagement.TypeMission,
+    description: 'Favoris de type OFFRE_SERVICE_CIVIQUE seulement'
+  })
+  typeMission?: Offre.Engagement.TypeMission
 }
 
 class MetadonneesFavorisOffresJeuneQueryModel {

@@ -44,11 +44,45 @@ export namespace Offre {
     }
   }
 
-  export namespace ServiceCivique {
-    export enum Editeur {
-      SERVICE_CIVIQUE = '5f99dbe75eb1ad767733b206'
+  export namespace Engagement {
+    export enum TypeMission {
+      SERVICE_CIVIQUE = 'service_civique',
+      BENEVOLAT = 'benevolat',
+      VOLONTARIAT_SAPEURS_POMPIERS = 'volontariat_sapeurs_pompiers',
+      VOLONTARIAT_RESERVE_OPERATIONNELLE = 'volontariat_reserve_operationnelle'
     }
 
+    const TYPES_API_ENGAGEMENT: Record<TypeMission, string> = {
+      [TypeMission.SERVICE_CIVIQUE]: 'volontariat_service_civique',
+      [TypeMission.BENEVOLAT]: 'benevolat',
+      [TypeMission.VOLONTARIAT_SAPEURS_POMPIERS]:
+        'volontariat_sapeurs_pompiers',
+      [TypeMission.VOLONTARIAT_RESERVE_OPERATIONNELLE]:
+        'volontariat_reserve_operationnelle'
+    }
+
+    export function versTypeApiEngagement(typeMission: TypeMission): string {
+      return TYPES_API_ENGAGEMENT[typeMission]
+    }
+
+    export function versTypesMission(
+      typeMission: TypeMission | TypeMission[] | undefined
+    ): TypeMission[] {
+      if (!typeMission) return [TypeMission.SERVICE_CIVIQUE]
+      const types = Array.isArray(typeMission) ? typeMission : [typeMission]
+      return types.length ? types : [TypeMission.SERVICE_CIVIQUE]
+    }
+
+    export function depuisTypeApiEngagement(
+      type: string | undefined
+    ): TypeMission | undefined {
+      return Object.values(TypeMission).find(
+        typeMission => TYPES_API_ENGAGEMENT[typeMission] === type
+      )
+    }
+  }
+
+  export namespace ServiceCivique {
     export enum Domaine {
       environnement = 'environnement',
       'solidarite-insertion' = 'solidarite-insertion',

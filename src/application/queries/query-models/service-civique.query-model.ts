@@ -45,6 +45,9 @@ export class FavoriOffreServiceCiviqueQueryModel {
   @ApiProperty()
   id: string
 
+  @ApiPropertyOptional({ enum: Offre.Engagement.TypeMission })
+  typeMission?: Offre.Engagement.TypeMission
+
   @ApiProperty({
     format: 'date-time'
   })
@@ -63,6 +66,30 @@ export class ServicesCiviqueQueryModel {
 
   @ApiProperty({ type: ServiceCiviqueQueryModel, isArray: true })
   results: ServiceCiviqueQueryModel[]
+}
+
+export class OffreEngagementQueryModel extends ServiceCiviqueQueryModel {
+  @ApiProperty({ enum: Offre.Engagement.TypeMission })
+  typeMission: Offre.Engagement.TypeMission
+
+  @ApiProperty({
+    description: 'Mission faisable de chez soi, en tout ou partie'
+  })
+  aDistance: boolean
+
+  @ApiPropertyOptional({ example: '2 jours par mois' })
+  rythme?: string
+
+  @ApiPropertyOptional({ example: 'Mentorat parrainage' })
+  activite?: string
+}
+
+export class OffresEngagementQueryModel {
+  @ApiProperty({ type: Pagination })
+  pagination: Pagination
+
+  @ApiProperty({ type: OffreEngagementQueryModel, isArray: true })
+  results: OffreEngagementQueryModel[]
 }
 
 export class DetailServiceCiviqueQueryModel {
@@ -113,4 +140,59 @@ export class DetailServiceCiviqueQueryModel {
 
   @ApiPropertyOptional()
   descriptionOrganisation?: string
+}
+
+class IndemnisationOffreEngagementQueryModel {
+  @ApiProperty({ example: 60 })
+  montant: number
+
+  @ApiPropertyOptional({ example: 130 })
+  montantMax?: number
+
+  @ApiPropertyOptional({ enum: ['hour', 'day', 'month', 'year'] })
+  unite?: string
+
+  @ApiPropertyOptional({ enum: ['gross', 'net'] })
+  type?: string
+}
+
+export class DetailOffreEngagementQueryModel extends DetailServiceCiviqueQueryModel {
+  @ApiProperty()
+  id: string
+
+  @ApiPropertyOptional({ enum: Offre.Engagement.TypeMission })
+  typeMission?: Offre.Engagement.TypeMission
+
+  @ApiProperty({
+    description: 'Mission faisable de chez soi, en tout ou partie'
+  })
+  aDistance: boolean
+
+  @ApiPropertyOptional({ example: '2 jours par mois' })
+  rythme?: string
+
+  @ApiPropertyOptional({ example: 'Mentorat parrainage' })
+  activite?: string
+
+  @ApiPropertyOptional({ example: 10 })
+  nombrePlaces?: number
+
+  @ApiProperty({ type: [String], example: ['Avoir plus de 18 ans'] })
+  prerequis: string[]
+
+  @ApiProperty({
+    type: [String],
+    description: "Public aidé, codes de l'API Engagement",
+    example: ['children']
+  })
+  publicsAides: string[]
+
+  @ApiPropertyOptional()
+  ouvertAuxMineurs?: boolean
+
+  @ApiPropertyOptional()
+  accessiblePMR?: boolean
+
+  @ApiPropertyOptional({ type: IndemnisationOffreEngagementQueryModel })
+  indemnisation?: IndemnisationOffreEngagementQueryModel
 }

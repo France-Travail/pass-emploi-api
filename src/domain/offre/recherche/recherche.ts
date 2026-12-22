@@ -120,6 +120,9 @@ export namespace Recherche {
   }
 
   export interface ServiceCivique {
+    // Plusieurs types pour une alerte de volontariat (sapeurs-pompiers et
+    // réserve opérationnelle) ; absent = service civique
+    typeMission?: Offre.Engagement.TypeMission | Offre.Engagement.TypeMission[]
     lat?: number
     lon?: number
     distance?: number

@@ -62,6 +62,9 @@ export function fromOffreServiceCiviqueSqlToFavorisQueryModel(
     idOffre: offre.idOffre,
     titre: offre.titre,
     type: Offre.Favori.Type.SERVICE_CIVIQUE,
+    ...(offre.typeMission && {
+      typeMission: offre.typeMission as Offre.Engagement.TypeMission
+    }),
     organisation: offre.organisation ?? undefined,
     localisation: offre.ville ?? undefined,
     dateCreation: DateService.fromJSDateToISOString(offre.dateCreation),

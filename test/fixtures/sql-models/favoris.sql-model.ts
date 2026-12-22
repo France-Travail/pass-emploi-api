@@ -40,7 +40,8 @@ export function unFavoriOffreEngagement(
     organisation: null,
     dateDeDebut: null,
     dateCreation: new Date(),
-    dateCandidature: null
+    dateCandidature: null,
+    typeMission: null
   }
 
   return { ...defaults, ...args }

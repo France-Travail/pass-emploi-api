@@ -2,17 +2,17 @@ import { UserJourney } from '../monitoring/user-journey.decorator'
 import { Controller, Get, Param, Query } from '@nestjs/common'
 import { ApiResponse, ApiTags } from '@nestjs/swagger'
 import { handleResult } from 'src/infrastructure/routes/result.handler'
+import { GetDetailOffreEngagementQueryHandler } from '../../application/queries/get-detail-offre-engagement.query.handler'
+import { GetOffresEngagementQueryHandler } from '../../application/queries/get-offres-engagement.query.handler'
 import {
-  GetDetailOffreServiceCiviqueQuery,
-  GetDetailOffreServiceCiviqueQueryHandler
-} from '../../application/queries/get-detail-offre-service-civique.query.handler'
-import { GetOffresServicesCiviqueQueryHandler } from '../../application/queries/get-offres-services-civique.query.handler'
-import {
+  DetailOffreEngagementQueryModel,
   DetailServiceCiviqueQueryModel,
+  OffreEngagementQueryModel,
   ServiceCiviqueQueryModel,
   ServicesCiviqueQueryModel
 } from '../../application/queries/query-models/service-civique.query-model'
 import { Authentification } from '../../domain/authentification'
+import { Offre } from '../../domain/offre/offre'
 import { Utilisateur } from '../decorators/authenticated.decorator'
 import { CustomSwaggerApiOAuth2 } from '../decorators/swagger.decorator'
 import { GetServicesCiviqueQueryParams } from './validation/services-civique.inputs'
@@ -23,8 +23,8 @@ import { GetServicesCiviqueQueryParams } from './validation/services-civique.inp
 @ApiTags('Services Civique')
 export class ServicesCiviqueController {
   constructor(
-    private readonly getServicesCiviqueQueryHandler: GetOffresServicesCiviqueQueryHandler,
-    private readonly getDetailServiceCiviqueQueryHandler: GetDetailOffreServiceCiviqueQueryHandler
+    private readonly getOffresEngagementQueryHandler: GetOffresEngagementQueryHandler,
+    private readonly getDetailOffreEngagementQueryHandler: GetDetailOffreEngagementQueryHandler
   ) {}
 
   @Get('services-civique')
@@ -62,26 +62,66 @@ export class ServicesCiviqueController {
     @Param('idOffreEngagement') idOffreEngagement: string,
     @Utilisateur() utilisateur: Authentification.Utilisateur
   ): Promise<DetailServiceCiviqueQueryModel> {
-    const query: GetDetailOffreServiceCiviqueQuery = {
-      idOffre: idOffreEngagement
-    }
-    const result = await this.getDetailServiceCiviqueQueryHandler.execute(
-      query,
+    const result = await this.getDetailOffreEngagementQueryHandler.execute(
+      { idOffre: idOffreEngagement },
       utilisateur
     )
 
-    return handleResult(result)
+    return versDetailServiceCivique(handleResult(result))
   }
 
   private async getServicesCivique(
     findServicesCiviqueQuery: GetServicesCiviqueQueryParams,
     utilisateur: Authentification.Utilisateur
   ): Promise<ServicesCiviqueQueryModel> {
-    const result = await this.getServicesCiviqueQueryHandler.execute(
-      findServicesCiviqueQuery,
+    const result = await this.getOffresEngagementQueryHandler.execute(
+      {
+        ...findServicesCiviqueQuery,
+        typeMission: Offre.Engagement.TypeMission.SERVICE_CIVIQUE
+      },
       utilisateur
     )
 
-    return handleResult(result)
+    const { pagination, results } = handleResult(result)
+    return {
+      pagination,
+      results: results.map(versServiceCivique)
+    }
+  }
+}
+
+// Les routes /services-civique gardent leur format : l'app publiée les lit
+function versServiceCivique(
+  offre: OffreEngagementQueryModel
+): ServiceCiviqueQueryModel {
+  return {
+    id: offre.id,
+    titre: offre.titre,
+    dateDeDebut: offre.dateDeDebut,
+    domaine: offre.domaine,
+    ville: offre.ville,
+    organisation: offre.organisation,
+    localisation: offre.localisation
+  }
+}
+
+function versDetailServiceCivique(
+  detail: DetailOffreEngagementQueryModel
+): DetailServiceCiviqueQueryModel {
+  return {
+    titre: detail.titre,
+    dateDeDebut: detail.dateDeDebut,
+    dateDeFin: detail.dateDeFin,
+    domaine: detail.domaine,
+    ville: detail.ville,
+    organisation: detail.organisation,
+    lienAnnonce: detail.lienAnnonce,
+    urlOrganisation: detail.urlOrganisation,
+    adresseMission: detail.adresseMission,
+    adresseOrganisation: detail.adresseOrganisation,
+    codeDepartement: detail.codeDepartement,
+    description: detail.description,
+    codePostal: detail.codePostal,
+    descriptionOrganisation: detail.descriptionOrganisation
   }
 }
