@@ -168,6 +168,23 @@ function buildHeadersDeDiagnostic(
   }
 }
 
+type DiagnosticEchec = {
+  headers: Record<string, string>
+  jwtFragment?: Record<string, unknown>
+}
+
+const AUCUN_DIAGNOSTIC: DiagnosticEchec = { headers: {} }
+
+function buildDiagnosticEchec(
+  config: ConfigWithMetadata | undefined,
+  headers: AxiosResponse['headers'] | undefined
+): DiagnosticEchec {
+  return {
+    headers: buildHeadersDeDiagnostic(headers),
+    jwtFragment: buildJwtFragment(config)
+  }
+}
+
 export function logCall(
   emit: Emit,
   isDebugEnabled: () => boolean,
@@ -190,10 +207,13 @@ export function logCall(
 
   const { path, domain, search } = parseUrl(config)
   const query = serializeQuery(config, search)
+  const diagnostic = isFailure
+    ? buildDiagnosticEchec(config, responseHeaders)
+    : AUCUN_DIAGNOSTIC
   const responsePayload = buildResponsePayload(
     statusCode,
     responseBodyContent,
-    isFailure ? buildHeadersDeDiagnostic(responseHeaders) : {}
+    diagnostic.headers
   )
   const durationNs = config?.metadata
     ? Number(process.hrtime.bigint() - config.metadata.startTimeNs)
@@ -220,7 +240,7 @@ export function logCall(
       ...(query && { query })
     },
     ...buildErrorFragment(err),
-    ...(isFailure && buildJwtFragment(config))
+    ...diagnostic.jwtFragment
   }
 
   // panne de transport : axios rejette alors que le status n'est pas un refus
