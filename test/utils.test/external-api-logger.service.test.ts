@@ -266,6 +266,89 @@ describe('attachExternalApiLogger', () => {
     })
   })
 
+  describe('headers de diagnostic de la réponse partenaire', () => {
+    const appeler = async (
+      status: number,
+      headers: AxiosResponse['headers']
+    ): Promise<Record<string, unknown>> => {
+      const instance = axios.create()
+      instance.defaults.adapter = (config): Promise<AxiosResponse> => {
+        const response: AxiosResponse = {
+          status,
+          statusText: '',
+          data: undefined,
+          headers,
+          config
+        }
+        return status >= 400
+          ? Promise.reject(
+              new AxiosError(
+                'échec',
+                AxiosError.ERR_BAD_REQUEST,
+                config,
+                undefined,
+                response
+              )
+            )
+          : Promise.resolve(response)
+      }
+      attachExternalApiLogger(instance, emit, () => false)
+
+      await instance
+        .get('https://api.francetravail.io/rome/fiches')
+        .catch(() => undefined)
+
+      return emit.firstCall.args[1]
+    }
+
+    it('pose http.response.retry_after sur un 429', async () => {
+      // When
+      const obj = await appeler(429, { 'retry-after': '1' })
+
+      // Then
+      expect(obj.http).to.deep.equal({
+        request: { method: 'GET' },
+        response: { status_code: 429, retry_after: '1' }
+      })
+    })
+
+    it('pose http.response.www_authenticate sur un 401', async () => {
+      // Given
+      const wwwAuthenticate = 'Bearer error="invalid_token"'
+
+      // When
+      const obj = await appeler(401, { 'www-authenticate': wwwAuthenticate })
+
+      // Then
+      expect(obj.http).to.deep.equal({
+        request: { method: 'GET' },
+        response: { status_code: 401, www_authenticate: wwwAuthenticate }
+      })
+    })
+
+    it("n'ajoute rien sur succès, même avec un retry-after", async () => {
+      // When
+      const obj = await appeler(200, { 'retry-after': '1' })
+
+      // Then
+      expect(obj.http).to.deep.equal({
+        request: { method: 'GET' },
+        response: { status_code: 200 }
+      })
+    })
+
+    it("n'ajoute aucune des deux clés sur un échec sans ces headers", async () => {
+      // When
+      const obj = await appeler(429, { 'content-type': 'application/json' })
+
+      // Then
+      expect(obj.http).to.deep.equal({
+        request: { method: 'GET' },
+        response: { status_code: 429 }
+      })
+    })
+  })
+
   describe('appel sortant transport failure sur status 200', () => {
     it('emit error/failure quand axios rejette malgré un status < 400 (body tronqué)', async () => {
       const instance = axios.create()

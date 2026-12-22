@@ -2,7 +2,9 @@ import {
   AxiosError,
   AxiosHeaders,
   AxiosInstance,
-  InternalAxiosRequestConfig
+  AxiosResponse,
+  InternalAxiosRequestConfig,
+  RawAxiosHeaders
 } from 'axios'
 import {
   isPlainObject,
@@ -48,7 +50,8 @@ export function attachExternalApiLogger(
         response.config,
         response.status,
         undefined,
-        response.data
+        response.data,
+        response.headers
       )
       return response
     },
@@ -59,7 +62,8 @@ export function attachExternalApiLogger(
         error.config,
         error.response?.status,
         error,
-        error.response?.data
+        error.response?.data,
+        error.response?.headers
       )
       return Promise.reject(error)
     }
@@ -68,16 +72,22 @@ export function attachExternalApiLogger(
 
 const buildResponsePayload = (
   statusCode: number | undefined,
-  responseBodyContent: string | undefined
+  responseBodyContent: string | undefined,
+  headersDeDiagnostic: Record<string, string>
 ): Record<string, unknown> | undefined => {
-  if (statusCode === undefined && responseBodyContent === undefined) {
+  if (
+    statusCode === undefined &&
+    responseBodyContent === undefined &&
+    Object.keys(headersDeDiagnostic).length === 0
+  ) {
     return undefined
   }
   return {
     ...(statusCode !== undefined && { status_code: statusCode }),
     ...(responseBodyContent !== undefined && {
       body: { content: responseBodyContent }
-    })
+    }),
+    ...headersDeDiagnostic
   }
 }
 
@@ -140,13 +150,32 @@ function buildJwtFragment(
   }
 }
 
+// Feuilles plates, jamais sous http.response.headers : le template APM le mappe
+// en non-objet. Ne doit jamais lever, sinon l'intercepteur transformerait l'appel en échec.
+function buildHeadersDeDiagnostic(
+  headers: AxiosResponse['headers'] | undefined
+): Record<string, string> {
+  try {
+    const headersLus = AxiosHeaders.from(headers as RawAxiosHeaders)
+    const retryAfter = asString(headersLus.get('retry-after'))
+    const wwwAuthenticate = asString(headersLus.get('www-authenticate'))
+    return {
+      ...(retryAfter && { retry_after: retryAfter }),
+      ...(wwwAuthenticate && { www_authenticate: wwwAuthenticate })
+    }
+  } catch {
+    return {}
+  }
+}
+
 export function logCall(
   emit: Emit,
   isDebugEnabled: () => boolean,
   config: ConfigWithMetadata | undefined,
   statusCode: number | undefined,
   err: AxiosError | undefined,
-  responseData: unknown
+  responseData: unknown,
+  responseHeaders?: AxiosResponse['headers']
 ): void {
   const isFailure = !!err || (!!statusCode && statusCode >= 400)
   // Bodies request + response : sur échec, toujours ; sur succès, seulement
@@ -161,7 +190,11 @@ export function logCall(
 
   const { path, domain, search } = parseUrl(config)
   const query = serializeQuery(config, search)
-  const responsePayload = buildResponsePayload(statusCode, responseBodyContent)
+  const responsePayload = buildResponsePayload(
+    statusCode,
+    responseBodyContent,
+    isFailure ? buildHeadersDeDiagnostic(responseHeaders) : {}
+  )
   const durationNs = config?.metadata
     ? Number(process.hrtime.bigint() - config.metadata.startTimeNs)
     : undefined
