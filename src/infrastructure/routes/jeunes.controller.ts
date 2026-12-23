@@ -43,7 +43,10 @@ import { ChangerStatutTachePlanActionCommandHandler } from 'src/application/comm
 import { ReprendreCompteInviteCommandHandler } from 'src/application/commands/reprendre-compte-invite.command.handler'
 import { CreerExplorationOrientationCommandHandler } from 'src/application/commands/orientation/creer-exploration-orientation.command.handler'
 import { DeciderPropositionOrientationCommandHandler } from 'src/application/commands/orientation/decider-proposition-orientation.command.handler'
-import { ExplorationOrientationQueryModel } from 'src/application/queries/query-models/orientation.query-model'
+import {
+  DecisionPropositionOrientationQueryModel,
+  ExplorationOrientationQueryModel
+} from 'src/application/queries/query-models/orientation.query-model'
 import { SupprimerTachePlanActionCommandHandler } from 'src/application/commands/supprimer-tache-plan-action.command.handler'
 import {
   TransfererJeunesConseillerCommand,
@@ -726,19 +729,20 @@ export class JeunesController {
   @Put(
     ':idJeune/orientation/explorations/:idExploration/propositions/:idProposition'
   )
-  @HttpCode(HttpStatus.NO_CONTENT)
   @UserJourney('orientation')
   @ApiOperation({
     summary: 'Enregistre la décision du jeune sur un métier proposé',
-    description: 'Autorisé pour un bénéficiaire, invité compris'
+    description:
+      "Autorisé pour un bénéficiaire, invité compris. Renvoie les métiers retenus quand la décision termine l'exploration"
   })
+  @ApiResponse({ type: DecisionPropositionOrientationQueryModel })
   async deciderPropositionOrientation(
     @Param('idJeune') idJeune: string,
     @Param('idExploration', new ParseUUIDPipe()) idExploration: string,
     @Param('idProposition', new ParseUUIDPipe()) idProposition: string,
     @Body() payload: DeciderPropositionOrientationPayload,
     @Utilisateur() utilisateur: Authentification.Utilisateur
-  ): Promise<void> {
+  ): Promise<DecisionPropositionOrientationQueryModel> {
     const result =
       await this.deciderPropositionOrientationCommandHandler.execute(
         { idJeune, idExploration, idProposition, decision: payload.decision },

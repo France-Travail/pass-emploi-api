@@ -90,3 +90,33 @@ export class ExplorationOrientationQueryModel {
   })
   propositions: PropositionOrientationQueryModel[]
 }
+
+export class ResultatExplorationOrientationQueryModel {
+  @ApiProperty({
+    type: PropositionOrientationQueryModel,
+    isArray: true,
+    description:
+      "Métiers retenus à la fin de l'exploration, dans l'ordre des cartes. Peut être vide"
+  })
+  metiers: PropositionOrientationQueryModel[]
+}
+
+export class DecisionPropositionOrientationQueryModel {
+  @ApiProperty({
+    type: ResultatExplorationOrientationQueryModel,
+    nullable: true,
+    description:
+      "Présent quand la décision a terminé l'exploration (ou que celle-ci l'était déjà), nul sinon"
+  })
+  resultat: ResultatExplorationOrientationQueryModel | null
+}
+
+export class MetiersFavorisOrientationQueryModel {
+  @ApiProperty({
+    type: PropositionOrientationQueryModel,
+    isArray: true,
+    description:
+      "Métiers retenus à la fin de la dernière exploration terminée, moins ceux retirés, dans l'ordre des cartes"
+  })
+  metiers: PropositionOrientationQueryModel[]
+}

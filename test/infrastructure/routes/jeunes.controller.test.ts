@@ -1833,7 +1833,7 @@ describe('JeunesController', () => {
     beforeEach(() => {
       deciderPropositionOrientationCommandHandler.execute.reset()
       deciderPropositionOrientationCommandHandler.execute.resolves(
-        emptySuccess()
+        success({ resultat: null })
       )
     })
 
@@ -1844,7 +1844,8 @@ describe('JeunesController', () => {
         .set('authorization', unHeaderAuthorization())
         .send({ decision: 'AIME' })
         // Then
-        .expect(HttpStatus.NO_CONTENT)
+        .expect(HttpStatus.OK)
+        .expect({ resultat: null })
 
       expect(
         deciderPropositionOrientationCommandHandler.execute
