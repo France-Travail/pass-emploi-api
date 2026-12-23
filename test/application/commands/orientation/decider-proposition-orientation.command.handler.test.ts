@@ -101,6 +101,26 @@ describe('DeciderPropositionOrientationCommandHandler', () => {
       'https://candidat.francetravail.fr/metierscope/fiche-metier/D1102'
   }
 
+  const ficheMetallier: ReferentielRome.FicheMetier = {
+    codeRome: 'B1601',
+    libelle: 'Métallier / Métallière',
+    definition: 'Le Métallier…',
+    accesEmploi: null,
+    contextesTravail: []
+  }
+  const metierMetallier = {
+    id: 'proposition-2',
+    ordre: 2,
+    codeRome: 'B1601',
+    libelle: 'Métallier / Métallière',
+    definition: 'Le Métallier…',
+    accesEmploi: null,
+    contextesTravail: [],
+    raisons: [{ codeCentreInteret: '14', libelle: 'Travailler de mes mains' }],
+    lienMetierScope:
+      'https://candidat.francetravail.fr/metierscope/fiche-metier/B1601'
+  }
+
   function construireHandler(
     configService: ConfigService
   ): DeciderPropositionOrientationCommandHandler {
@@ -264,15 +284,37 @@ describe('DeciderPropositionOrientationCommandHandler', () => {
     })
 
     describe("quand la décision termine l'exploration", () => {
+      function explorationRelueApres(
+        decision: Exploration.Decision
+      ): Exploration {
+        return {
+          ...exploration,
+          propositions: [
+            { ...proposition, decision, dateDecision: maintenant },
+            autreProposition
+          ]
+        }
+      }
+
+      function stubLectures(...explorations: Exploration[]): void {
+        explorations.forEach((lue, index) =>
+          explorationRepository.recupererDuJeune.onCall(index).resolves(lue)
+        )
+      }
+
       const explorationAvantLaDerniere: Exploration = {
         ...exploration,
-        propositions: [proposition, autreProposition]
+        propositions: [
+          { ...proposition, decision: undefined, dateDecision: undefined },
+          autreProposition
+        ]
       }
 
       it("clôture l'exploration et renvoie les métiers retenus", async () => {
         // Given
-        explorationRepository.recupererDuJeune.resolves(
-          explorationAvantLaDerniere
+        stubLectures(
+          explorationAvantLaDerniere,
+          explorationRelueApres(Exploration.Decision.AIME)
         )
         const propositionAimee: Exploration.Proposition = {
           ...proposition,
@@ -280,6 +322,7 @@ describe('DeciderPropositionOrientationCommandHandler', () => {
           dateDecision: maintenant
         }
         algo.retenir.returns([propositionAimee])
+        explorationRepository.sauvegarderResultat.resolves(true)
 
         // When
         const result = await handler.handle(command)
@@ -307,12 +350,75 @@ describe('DeciderPropositionOrientationCommandHandler', () => {
         )
       })
 
+      it("clôture l'exploration quand l'autre carte a été décidée en même temps", async () => {
+        // Given
+        const explorationLue: Exploration = {
+          ...exploration,
+          propositions: [
+            { ...proposition, decision: undefined, dateDecision: undefined },
+            {
+              ...autreProposition,
+              decision: undefined,
+              dateDecision: undefined
+            }
+          ]
+        }
+        stubLectures(
+          explorationLue,
+          explorationRelueApres(Exploration.Decision.AIME)
+        )
+        algo.retenir.returns([proposition])
+        explorationRepository.sauvegarderResultat.resolves(true)
+
+        // When
+        const result = await handler.handle(command)
+
+        // Then
+        expect(
+          explorationRepository.sauvegarderResultat
+        ).to.have.been.calledOnce()
+        expect(result).to.deep.equal(
+          success({ resultat: { metiers: [metierBoulanger] } })
+        )
+      })
+
+      it("renvoie le résultat enregistré par l'autre requête quand il n'a pas pu être écrit", async () => {
+        // Given
+        const explorationClotureeParLAutre: Exploration = {
+          ...explorationRelueApres(Exploration.Decision.AIME),
+          resultat: {
+            idsPropositions: ['proposition-2'],
+            date: maintenant.minus({ seconds: 1 })
+          }
+        }
+        stubLectures(
+          explorationAvantLaDerniere,
+          explorationRelueApres(Exploration.Decision.AIME),
+          explorationClotureeParLAutre
+        )
+        algo.retenir.returns([proposition])
+        explorationRepository.sauvegarderResultat.resolves(false)
+        referentielRomeRepository.recupererFiches
+          .withArgs(['B1601'])
+          .resolves([ficheMetallier])
+
+        // When
+        const result = await handler.handle(command)
+
+        // Then
+        expect(result).to.deep.equal(
+          success({ resultat: { metiers: [metierMetallier] } })
+        )
+      })
+
       it("renvoie un résultat vide quand aucun métier n'est retenu", async () => {
         // Given
-        explorationRepository.recupererDuJeune.resolves(
-          explorationAvantLaDerniere
+        stubLectures(
+          explorationAvantLaDerniere,
+          explorationRelueApres(Exploration.Decision.PASSE)
         )
         algo.retenir.returns([])
+        explorationRepository.sauvegarderResultat.resolves(true)
 
         // When
         const result = await handler.handle({
@@ -329,10 +435,12 @@ describe('DeciderPropositionOrientationCommandHandler', () => {
 
       it("ignore un métier retenu dont la fiche n'est plus dans le référentiel", async () => {
         // Given
-        explorationRepository.recupererDuJeune.resolves(
-          explorationAvantLaDerniere
+        stubLectures(
+          explorationAvantLaDerniere,
+          explorationRelueApres(Exploration.Decision.AIME)
         )
         algo.retenir.returns([proposition])
+        explorationRepository.sauvegarderResultat.resolves(true)
         referentielRomeRepository.recupererFiches.resolves([])
 
         // When

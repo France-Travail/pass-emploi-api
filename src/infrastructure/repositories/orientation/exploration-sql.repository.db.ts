@@ -78,18 +78,21 @@ export class ExplorationSqlRepository implements Exploration.Repository {
     )
   }
 
-  async sauvegarderResultat(exploration: Exploration): Promise<void> {
+  async sauvegarderResultat(exploration: Exploration): Promise<boolean> {
     const { resultat } = exploration
-    if (!resultat) return
+    if (!resultat) return false
 
-    await this.sequelize.transaction(async () => {
-      await OrientationExplorationSqlModel.update(
-        {
-          resultat: { idsPropositions: resultat.idsPropositions },
-          dateResultat: resultat.date.toJSDate()
-        },
-        { where: { id: exploration.id } }
-      )
+    return this.sequelize.transaction(async () => {
+      const [nbExplorationsModifiees] =
+        await OrientationExplorationSqlModel.update(
+          {
+            resultat: { idsPropositions: resultat.idsPropositions },
+            dateResultat: resultat.date.toJSDate()
+          },
+          { where: { id: exploration.id, dateResultat: null } }
+        )
+      if (nbExplorationsModifiees === 0) return false
+
       await OrientationPropositionSqlModel.update(
         { dateFavori: resultat.date.toJSDate() },
         {
@@ -99,6 +102,7 @@ export class ExplorationSqlRepository implements Exploration.Repository {
           }
         }
       )
+      return true
     })
   }
 

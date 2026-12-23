@@ -300,7 +300,7 @@ describe('ExplorationSqlRepository', () => {
       const dateResultat = maintenant.plus({ minutes: 10 })
 
       // When
-      await repository.sauvegarderResultat(
+      const ecrit = await repository.sauvegarderResultat(
         Exploration.cloturer(
           exploration,
           [exploration.propositions[1]],
@@ -309,6 +309,7 @@ describe('ExplorationSqlRepository', () => {
       )
 
       // Then
+      expect(ecrit).to.be.true()
       const explorationSql =
         await OrientationExplorationSqlModel.findByPk(ID_EXPLORATION)
       expect(explorationSql!.resultat).to.deep.equal({
@@ -352,13 +353,54 @@ describe('ExplorationSqlRepository', () => {
       await repository.save(exploration)
 
       // When
-      await repository.sauvegarderResultat(exploration)
+      const ecrit = await repository.sauvegarderResultat(exploration)
 
       // Then
+      expect(ecrit).to.be.false()
       const explorationSql =
         await OrientationExplorationSqlModel.findByPk(ID_EXPLORATION)
       expect(explorationSql!.resultat).to.be.null()
       expect(explorationSql!.dateResultat).to.be.null()
+    })
+
+    it("n'écrit pas un second résultat sur une exploration déjà clôturée", async () => {
+      // Given
+      const exploration = uneExploration()
+      await repository.save(exploration)
+      const dateResultat = maintenant.plus({ minutes: 10 })
+      await repository.sauvegarderResultat(
+        Exploration.cloturer(
+          exploration,
+          [exploration.propositions[1]],
+          dateResultat
+        )
+      )
+
+      // When
+      const ecrit = await repository.sauvegarderResultat(
+        Exploration.cloturer(
+          exploration,
+          [exploration.propositions[0]],
+          dateResultat.plus({ minutes: 1 })
+        )
+      )
+
+      // Then
+      expect(ecrit).to.be.false()
+      const explorationSql =
+        await OrientationExplorationSqlModel.findByPk(ID_EXPLORATION)
+      expect(explorationSql!.resultat).to.deep.equal({
+        idsPropositions: [ID_PROPOSITION_2]
+      })
+      expect(explorationSql!.dateResultat).to.deep.equal(
+        dateResultat.toJSDate()
+      )
+      const retenueSql =
+        await OrientationPropositionSqlModel.findByPk(ID_PROPOSITION_2)
+      expect(retenueSql!.dateFavori).to.deep.equal(dateResultat.toJSDate())
+      const autreSql =
+        await OrientationPropositionSqlModel.findByPk(ID_PROPOSITION_1)
+      expect(autreSql!.dateFavori).to.be.null()
     })
 
     it('annule le résultat quand les favoris ne peuvent pas être écrits', async () => {

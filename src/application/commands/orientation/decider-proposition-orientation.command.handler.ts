@@ -85,17 +85,12 @@ export class DeciderPropositionOrientationCommandHandler extends CommandHandler<
   async handle(
     command: DeciderPropositionOrientationCommand
   ): Promise<Result<DecisionPropositionOrientationQueryModel>> {
-    const exploration = await this.explorationRepository.recupererDuJeune(
-      command.idExploration,
-      command.idJeune
-    )
-    if (!exploration) {
-      return failure(new NonTrouveError('Exploration', command.idExploration))
-    }
+    const explorationLue = await this.recupererExploration(command)
+    if (isFailure(explorationLue)) return explorationLue
 
     const maintenant = this.dateService.now()
     const result = Exploration.decider(
-      exploration,
+      explorationLue.data,
       command.idProposition,
       command.decision,
       maintenant
@@ -104,18 +99,18 @@ export class DeciderPropositionOrientationCommandHandler extends CommandHandler<
 
     await this.explorationRepository.sauvegarderDecision(result.data)
 
-    const explorationDecidee = {
-      ...exploration,
-      propositions: exploration.propositions.map(proposition =>
-        proposition.id === result.data.id ? result.data : proposition
-      )
-    }
+    const explorationRelue = await this.recupererExploration(command)
+    if (isFailure(explorationRelue)) return explorationRelue
+
     const explorationCloturee = await this.cloturerSiTerminee(
-      explorationDecidee,
+      explorationRelue.data,
+      command,
       maintenant
     )
+    if (isFailure(explorationCloturee)) return explorationCloturee
+
     return success({
-      resultat: await this.toResultat(explorationCloturee)
+      resultat: await this.toResultat(explorationCloturee.data)
     })
   }
 
@@ -123,12 +118,26 @@ export class DeciderPropositionOrientationCommandHandler extends CommandHandler<
     return
   }
 
+  private async recupererExploration(
+    command: DeciderPropositionOrientationCommand
+  ): Promise<Result<Exploration>> {
+    const exploration = await this.explorationRepository.recupererDuJeune(
+      command.idExploration,
+      command.idJeune
+    )
+    if (!exploration) {
+      return failure(new NonTrouveError('Exploration', command.idExploration))
+    }
+    return success(exploration)
+  }
+
   private async cloturerSiTerminee(
     exploration: Exploration,
+    command: DeciderPropositionOrientationCommand,
     maintenant: DateTime
-  ): Promise<Exploration> {
+  ): Promise<Result<Exploration>> {
     if (exploration.resultat || !Exploration.estTerminee(exploration)) {
-      return exploration
+      return success(exploration)
     }
 
     const retenues = this.algo.retenir(exploration.propositions)
@@ -137,8 +146,11 @@ export class DeciderPropositionOrientationCommandHandler extends CommandHandler<
       retenues,
       maintenant
     )
-    await this.explorationRepository.sauvegarderResultat(explorationCloturee)
-    return explorationCloturee
+    const resultatEcrit =
+      await this.explorationRepository.sauvegarderResultat(explorationCloturee)
+    if (resultatEcrit) return success(explorationCloturee)
+
+    return this.recupererExploration(command)
   }
 
   private async toResultat(

@@ -75,7 +75,10 @@ describe('MetierFavoriSqlRepository', () => {
         raisons: ['1']
       }))
     }
-    await explorationRepository.save(exploration)
+    await explorationRepository.save({
+      ...exploration,
+      propositions: [...exploration.propositions].reverse()
+    })
     if (!resultat) return exploration
 
     const retenues = exploration.propositions.filter(({ codeRome }) =>
