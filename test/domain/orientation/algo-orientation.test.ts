@@ -1,5 +1,6 @@
 import { DateTime } from 'luxon'
 import { AlgoOrientationV0 } from '../../../src/domain/orientation/algo-orientation'
+import { Exploration } from '../../../src/domain/orientation/exploration'
 import { ReferentielRome } from '../../../src/domain/orientation/referentiel-rome'
 import { expect } from '../../utils'
 
@@ -87,5 +88,63 @@ describe('AlgoOrientationV0', () => {
 
     // Then
     expect(propositions.map(p => p.fiche.codeRome)).to.deep.equal(['D1102'])
+  })
+
+  describe('retenir', () => {
+    function uneProposition(
+      ordre: number,
+      decision?: Exploration.Decision
+    ): Exploration.Proposition {
+      return {
+        id: `proposition-${ordre}`,
+        ordre,
+        codeRome: `A${String(ordre).padStart(4, '0')}`,
+        dateMajFiche: DateTime.fromISO('2026-12-21T18:30:00Z'),
+        raisons: ['27'],
+        decision
+      }
+    }
+
+    it("retient les 3 premiers métiers aimés, dans l'ordre des cartes", () => {
+      // Given
+      const propositions = [5, 1, 4, 2, 3, 6, 7, 8, 9, 10].map(ordre =>
+        uneProposition(
+          ordre,
+          ordre % 2 === 0
+            ? Exploration.Decision.AIME
+            : Exploration.Decision.PASSE
+        )
+      )
+
+      // When
+      const retenues = algo.retenir(propositions)
+
+      // Then
+      expect(AlgoOrientationV0.NB_METIERS_RETENUS).to.equal(3)
+      expect(retenues.map(p => p.ordre)).to.deep.equal([2, 4, 6])
+    })
+
+    it('retient tous les métiers aimés quand il y en a moins de 3', () => {
+      // When
+      const retenues = algo.retenir([
+        uneProposition(1, Exploration.Decision.PASSE),
+        uneProposition(2, Exploration.Decision.AIME),
+        uneProposition(3, Exploration.Decision.AIME)
+      ])
+
+      // Then
+      expect(retenues.map(p => p.ordre)).to.deep.equal([2, 3])
+    })
+
+    it("ne retient rien quand aucun métier n'est aimé", () => {
+      // When
+      const retenues = algo.retenir([
+        uneProposition(1, Exploration.Decision.PASSE),
+        uneProposition(2)
+      ])
+
+      // Then
+      expect(retenues).to.deep.equal([])
+    })
   })
 })

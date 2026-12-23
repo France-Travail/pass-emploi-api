@@ -28,6 +28,7 @@ export interface Exploration {
   entrees: Exploration.Entrees
   dateCreation: DateTime
   propositions: Exploration.Proposition[]
+  resultat?: Exploration.Resultat
 }
 
 export namespace Exploration {
@@ -50,6 +51,12 @@ export namespace Exploration {
     raisons: string[]
     decision?: Decision
     dateDecision?: DateTime
+    dateFavori?: DateTime
+  }
+
+  export interface Resultat {
+    idsPropositions: string[]
+    date: DateTime
   }
 
   export interface Repository {
@@ -105,6 +112,31 @@ export namespace Exploration {
     if (proposition.decision === decision) return success(proposition)
 
     return success({ ...proposition, decision, dateDecision: maintenant })
+  }
+
+  export function estTerminee(exploration: Exploration): boolean {
+    return exploration.propositions.every(
+      ({ decision }) => decision !== undefined
+    )
+  }
+
+  export function cloturer(
+    exploration: Exploration,
+    retenues: Proposition[],
+    maintenant: DateTime
+  ): Exploration {
+    if (exploration.resultat) return exploration
+
+    const idsRetenues = retenues.map(({ id }) => id)
+    return {
+      ...exploration,
+      resultat: { idsPropositions: idsRetenues, date: maintenant },
+      propositions: exploration.propositions.map(proposition =>
+        idsRetenues.includes(proposition.id)
+          ? { ...proposition, dateFavori: maintenant }
+          : proposition
+      )
+    }
   }
 
   @Injectable()
