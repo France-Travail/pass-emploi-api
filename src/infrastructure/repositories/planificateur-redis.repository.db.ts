@@ -81,7 +81,10 @@ export class PlanificateurRedisRepository implements Planificateur.Repository {
   }
 
   async supprimerLesJobs(): Promise<void> {
-    await this.queue.removeJobs('*')
+    const jobs = await this.queue.getJobs(['waiting', 'delayed', 'paused'])
+    await Promise.all(
+      jobs.filter(job => job && !job.opts.repeat).map(job => job.remove())
+    )
   }
 
   async subscribe(handle: Planificateur.Handler<unknown>): Promise<void> {

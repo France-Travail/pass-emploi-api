@@ -112,6 +112,36 @@ describe('PlanificateurRedisRepository', () => {
         const redisJob = await redisClient.hGetAll(`bull:${REDIS_QUEUE_NAME}:1`)
         expect(redisJob).to.deep.equal({})
       })
+
+      it('ne supprime pas les crons ni leur prochaine exécution', async () => {
+        // Given
+        const cron: Planificateur.CronJob = {
+          type: Planificateur.JobType.SUIVRE_FILE_EVENEMENTS_MILO,
+          expression: '*/15 * * * *'
+        }
+        await planificateurRedisRepository.ajouterCronJob(cron)
+        const job: Planificateur.Job<Planificateur.JobRendezVous> = {
+          dateExecution: maintenant.plus({ days: 2 }).toJSDate(),
+          type: Planificateur.JobType.RENDEZVOUS,
+          contenu: {
+            idRendezVous: 'id'
+          }
+        }
+        const idJob = await planificateurRedisRepository.ajouterJob(job)
+
+        // When
+        await planificateurRedisRepository.supprimerLesJobs()
+
+        // Then
+        const queue = planificateurRedisRepository.getQueue()
+        const crons = await queue.getRepeatableJobs()
+        expect(crons.map(({ id }) => id)).to.deep.equal([cron.type])
+        const jobsRestants = await queue.getJobs(['waiting', 'delayed'])
+        expect(jobsRestants.map(({ data }) => data.type)).to.deep.equal([
+          cron.type
+        ])
+        expect(await queue.getJob(idJob)).to.equal(null)
+      })
     })
   })
 
