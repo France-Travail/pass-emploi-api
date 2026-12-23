@@ -191,9 +191,11 @@ import {
   Exploration,
   ExplorationRepositoryToken
 } from './domain/orientation/exploration'
+import { MetierFavoriRepositoryToken } from './domain/orientation/metier-favori'
 import { CODES_CENTRES_INTERET_DES_PASTILLES } from './domain/orientation/pastilles'
 import { ReferentielRomeRepositoryToken } from './domain/orientation/referentiel-rome'
 import { ExplorationSqlRepository } from './infrastructure/repositories/orientation/exploration-sql.repository.db'
+import { MetierFavoriSqlRepository } from './infrastructure/repositories/orientation/metier-favori-sql.repository.db'
 import { ReferentielRomeSqlRepository } from './infrastructure/repositories/orientation/referentiel-rome-sql.repository.db'
 import { CreerExplorationOrientationCommandHandler } from './application/commands/orientation/creer-exploration-orientation.command.handler'
 import { DeciderPropositionOrientationCommandHandler } from './application/commands/orientation/decider-proposition-orientation.command.handler'
@@ -646,6 +648,10 @@ export const buildModuleMetadata = (): ModuleMetadata => ({
     {
       provide: ExplorationRepositoryToken,
       useClass: ExplorationSqlRepository
+    },
+    {
+      provide: MetierFavoriRepositoryToken,
+      useClass: MetierFavoriSqlRepository
     },
     {
       provide: ReferentielRomeRepositoryToken,

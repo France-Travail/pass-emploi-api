@@ -1,13 +1,19 @@
-import { Injectable } from '@nestjs/common'
+import { Inject, Injectable } from '@nestjs/common'
 import { DateTime } from 'luxon'
 import { Op } from 'sequelize'
+import { Sequelize } from 'sequelize-typescript'
 import { Exploration } from '../../../domain/orientation/exploration'
 import { estInvite, Profil } from '../../../domain/profil'
 import { OrientationExplorationSqlModel } from '../../sequelize/models/orientation-exploration.sql-model'
 import { OrientationPropositionSqlModel } from '../../sequelize/models/orientation-proposition.sql-model'
+import { SequelizeInjectionToken } from '../../sequelize/providers'
 
 @Injectable()
 export class ExplorationSqlRepository implements Exploration.Repository {
+  constructor(
+    @Inject(SequelizeInjectionToken) private readonly sequelize: Sequelize
+  ) {}
+
   async save(exploration: Exploration): Promise<void> {
     const jeuneEstInvite = estInvite(exploration.profil.structure)
 
@@ -72,12 +78,40 @@ export class ExplorationSqlRepository implements Exploration.Repository {
     )
   }
 
+  async sauvegarderResultat(exploration: Exploration): Promise<void> {
+    const { resultat } = exploration
+    if (!resultat) return
+
+    await this.sequelize.transaction(async () => {
+      await OrientationExplorationSqlModel.update(
+        {
+          resultat: { idsPropositions: resultat.idsPropositions },
+          dateResultat: resultat.date.toJSDate()
+        },
+        { where: { id: exploration.id } }
+      )
+      await OrientationPropositionSqlModel.update(
+        { dateFavori: resultat.date.toJSDate() },
+        {
+          where: {
+            idExploration: exploration.id,
+            id: resultat.idsPropositions
+          }
+        }
+      )
+    })
+  }
+
   async rattacherAuJeune(idInvite: string, idJeune: string): Promise<void> {
     await OrientationExplorationSqlModel.update(
       { idJeune },
       { where: { idInvite } }
     )
   }
+}
+
+interface ResultatSql {
+  idsPropositions: string[]
 }
 
 function toExploration(
@@ -97,11 +131,20 @@ function toExploration(
     nbCandidates: explorationSql.nbCandidates,
     entrees: explorationSql.entrees,
     dateCreation: DateTime.fromJSDate(explorationSql.dateCreation),
-    propositions: explorationSql.propositions.map(toProposition)
+    propositions: explorationSql.propositions.map(toProposition),
+    ...(explorationSql.resultat && explorationSql.dateResultat
+      ? {
+          resultat: {
+            idsPropositions: (explorationSql.resultat as ResultatSql)
+              .idsPropositions,
+            date: DateTime.fromJSDate(explorationSql.dateResultat)
+          }
+        }
+      : {})
   }
 }
 
-function toProposition(
+export function toProposition(
   propositionSql: OrientationPropositionSqlModel
 ): Exploration.Proposition {
   return {
@@ -115,6 +158,9 @@ function toProposition(
           decision: propositionSql.decision as Exploration.Decision,
           dateDecision: DateTime.fromJSDate(propositionSql.dateDecision)
         }
+      : {}),
+    ...(propositionSql.dateFavori
+      ? { dateFavori: DateTime.fromJSDate(propositionSql.dateFavori) }
       : {})
   }
 }

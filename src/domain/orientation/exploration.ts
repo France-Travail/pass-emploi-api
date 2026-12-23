@@ -68,6 +68,8 @@ export namespace Exploration {
 
     sauvegarderDecision(proposition: Proposition): Promise<void>
 
+    sauvegarderResultat(exploration: Exploration): Promise<void>
+
     rattacherAuJeune(idInvite: string, idJeune: string): Promise<void>
   }
 

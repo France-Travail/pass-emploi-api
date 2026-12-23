@@ -34,7 +34,7 @@ describe('ExplorationSqlRepository', () => {
 
   beforeEach(async () => {
     await database.cleanPG()
-    repository = new ExplorationSqlRepository()
+    repository = new ExplorationSqlRepository(database.sequelize)
 
     await ConseillerSqlModel.creer(unConseillerDto())
     await JeuneSqlModel.creer(unJeuneDto({ id: 'jeune-1' }))
@@ -289,6 +289,95 @@ describe('ExplorationSqlRepository', () => {
       expect(propositionSql!.dateDecision).to.deep.equal(
         dateDecision.toJSDate()
       )
+    })
+  })
+
+  describe('sauvegarderResultat', () => {
+    it("enregistre le résultat de l'exploration et la date de favori des métiers retenus", async () => {
+      // Given
+      const exploration = uneExploration()
+      await repository.save(exploration)
+      const dateResultat = maintenant.plus({ minutes: 10 })
+
+      // When
+      await repository.sauvegarderResultat(
+        Exploration.cloturer(
+          exploration,
+          [exploration.propositions[1]],
+          dateResultat
+        )
+      )
+
+      // Then
+      const explorationSql =
+        await OrientationExplorationSqlModel.findByPk(ID_EXPLORATION)
+      expect(explorationSql!.resultat).to.deep.equal({
+        idsPropositions: [ID_PROPOSITION_2]
+      })
+      expect(explorationSql!.dateResultat).to.deep.equal(
+        dateResultat.toJSDate()
+      )
+      const retenueSql =
+        await OrientationPropositionSqlModel.findByPk(ID_PROPOSITION_2)
+      expect(retenueSql!.dateFavori).to.deep.equal(dateResultat.toJSDate())
+      const autreSql =
+        await OrientationPropositionSqlModel.findByPk(ID_PROPOSITION_1)
+      expect(autreSql!.dateFavori).to.be.null()
+    })
+
+    it("relit le résultat et les favoris à l'identique", async () => {
+      // Given
+      const exploration = uneExploration()
+      await repository.save(exploration)
+      const explorationCloturee = Exploration.cloturer(
+        exploration,
+        [exploration.propositions[0]],
+        maintenant.plus({ minutes: 10 })
+      )
+
+      // When
+      await repository.sauvegarderResultat(explorationCloturee)
+
+      // Then
+      const retrouvee = await repository.recupererDuJeune(
+        ID_EXPLORATION,
+        'jeune-1'
+      )
+      expect(retrouvee).to.deep.equal(explorationCloturee)
+    })
+
+    it("n'écrit rien quand l'exploration n'a pas de résultat", async () => {
+      // Given
+      const exploration = uneExploration()
+      await repository.save(exploration)
+
+      // When
+      await repository.sauvegarderResultat(exploration)
+
+      // Then
+      const explorationSql =
+        await OrientationExplorationSqlModel.findByPk(ID_EXPLORATION)
+      expect(explorationSql!.resultat).to.be.null()
+      expect(explorationSql!.dateResultat).to.be.null()
+    })
+
+    it('annule le résultat quand les favoris ne peuvent pas être écrits', async () => {
+      // Given
+      const exploration = uneExploration()
+      await repository.save(exploration)
+
+      // When
+      const ecriture = repository.sauvegarderResultat({
+        ...exploration,
+        resultat: { idsPropositions: ['pas-un-uuid'], date: maintenant }
+      })
+
+      // Then
+      await expect(ecriture).to.be.rejected()
+      const explorationSql =
+        await OrientationExplorationSqlModel.findByPk(ID_EXPLORATION)
+      expect(explorationSql!.resultat).to.be.null()
+      expect(explorationSql!.dateResultat).to.be.null()
     })
   })
 
