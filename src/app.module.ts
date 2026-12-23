@@ -199,6 +199,8 @@ import { MetierFavoriSqlRepository } from './infrastructure/repositories/orienta
 import { ReferentielRomeSqlRepository } from './infrastructure/repositories/orientation/referentiel-rome-sql.repository.db'
 import { CreerExplorationOrientationCommandHandler } from './application/commands/orientation/creer-exploration-orientation.command.handler'
 import { DeciderPropositionOrientationCommandHandler } from './application/commands/orientation/decider-proposition-orientation.command.handler'
+import { RetirerMetierFavoriOrientationCommandHandler } from './application/commands/orientation/retirer-metier-favori-orientation.command.handler'
+import { GetMetiersFavorisOrientationQueryHandler } from './application/queries/get-metiers-favoris-orientation.query.handler'
 import { GetQuestionsOrientationQueryHandler } from './application/queries/get-questions-orientation.query.handler'
 import { ReconcilierAgencesFTJobHandler } from './application/jobs/reconcilier-agences-ft.job.handler.db'
 import { MajReferentielAgencesFTJobHandler } from './application/jobs/maj-referentiel-agences-ft.job.handler.db'
@@ -929,6 +931,8 @@ export function buildQueryCommandsProviders(): Provider[] {
     GenererPlanActionCommandHandler,
     CreerExplorationOrientationCommandHandler,
     DeciderPropositionOrientationCommandHandler,
+    RetirerMetierFavoriOrientationCommandHandler,
+    GetMetiersFavorisOrientationQueryHandler,
     GetQuestionsOrientationQueryHandler,
     RecupererPlanActionQueryHandler,
     RecupererQuestionnaireQueryHandler,
