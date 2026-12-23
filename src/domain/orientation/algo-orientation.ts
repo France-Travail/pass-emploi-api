@@ -1,11 +1,10 @@
 import { Injectable } from '@nestjs/common'
 import { randomInt } from 'node:crypto'
+import { DecisionOrientation } from './decision-orientation'
 import type { Exploration } from './exploration'
 import { ReferentielRome } from './referentiel-rome'
 
 export const AlgoOrientationToken = 'AlgoOrientationToken'
-
-const DECISION_AIME = 'AIME' as Exploration.Decision
 
 export interface AlgoOrientation {
   readonly version: string
@@ -50,7 +49,7 @@ export class AlgoOrientationV0 implements AlgoOrientation {
 
   retenir(propositions: Exploration.Proposition[]): Exploration.Proposition[] {
     return propositions
-      .filter(({ decision }) => decision === DECISION_AIME)
+      .filter(({ decision }) => decision === DecisionOrientation.AIME)
       .sort((a, b) => a.ordre - b.ordre)
       .slice(0, AlgoOrientationV0.NB_METIERS_RETENUS)
   }

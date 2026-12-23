@@ -14,6 +14,7 @@ import { DateService } from '../../utils/date-service'
 import { IdService } from '../../utils/id-service'
 import { Profil } from '../profil'
 import { AlgoOrientation, AlgoOrientationToken } from './algo-orientation'
+import { DecisionOrientation } from './decision-orientation'
 import { CODES_CENTRES_INTERET_DES_PASTILLES } from './pastilles'
 import { ReferentielRome } from './referentiel-rome'
 
@@ -34,10 +35,8 @@ export interface Exploration {
 export namespace Exploration {
   export const NB_MIN_CENTRES_INTERET = 3
 
-  export enum Decision {
-    AIME = 'AIME',
-    PASSE = 'PASSE'
-  }
+  export const Decision = DecisionOrientation
+  export type Decision = DecisionOrientation
 
   export interface Entrees {
     codesCentreInteret: string[]
