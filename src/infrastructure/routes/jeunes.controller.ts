@@ -711,7 +711,7 @@ export class JeunesController {
   }
 
   @Post(':idJeune/orientation/explorations')
-  @UserJourney('orientation')
+  @UserJourney('orientation_explorations')
   @ApiOperation({
     summary:
       "Propose des métiers à explorer selon les centres d'intérêt choisis",
@@ -734,7 +734,7 @@ export class JeunesController {
   @Put(
     ':idJeune/orientation/explorations/:idExploration/propositions/:idProposition'
   )
-  @UserJourney('orientation')
+  @UserJourney('orientation_decision')
   @ApiOperation({
     summary: 'Enregistre la décision du jeune sur un métier proposé',
     description:
@@ -758,7 +758,7 @@ export class JeunesController {
   }
 
   @Get(':idJeune/orientation/favoris')
-  @UserJourney('orientation')
+  @UserJourney('orientation_favoris_recuperer')
   @ApiOperation({
     summary: 'Récupère les métiers favoris du jeune',
     description:
@@ -777,7 +777,7 @@ export class JeunesController {
 
   @Delete(':idJeune/orientation/favoris/:codeRome')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @UserJourney('orientation')
+  @UserJourney('orientation_favoris_retirer')
   @ApiOperation({
     summary: 'Retire un métier des favoris du jeune',
     description:
