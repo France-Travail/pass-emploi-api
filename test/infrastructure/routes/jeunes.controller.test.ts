@@ -75,6 +75,8 @@ import { Questionnaire } from '../../../src/domain/plan-action/questionnaire'
 import { CreerExplorationOrientationCommandHandler } from '../../../src/application/commands/orientation/creer-exploration-orientation.command.handler'
 import { DeciderPropositionOrientationCommandHandler } from '../../../src/application/commands/orientation/decider-proposition-orientation.command.handler'
 import { ExplorationOrientationQueryModel } from '../../../src/application/queries/query-models/orientation.query-model'
+import { RetirerMetierFavoriOrientationCommandHandler } from '../../../src/application/commands/orientation/retirer-metier-favori-orientation.command.handler'
+import { GetMetiersFavorisOrientationQueryHandler } from '../../../src/application/queries/get-metiers-favoris-orientation.query.handler'
 import { Exploration } from '../../../src/domain/orientation/exploration'
 import { CODES_CENTRES_INTERET_DES_PASTILLES } from '../../../src/domain/orientation/pastilles'
 
@@ -103,6 +105,8 @@ describe('JeunesController', () => {
   let genererPlanActionCommandHandler: StubbedClass<GenererPlanActionCommandHandler>
   let creerExplorationOrientationCommandHandler: StubbedClass<CreerExplorationOrientationCommandHandler>
   let deciderPropositionOrientationCommandHandler: StubbedClass<DeciderPropositionOrientationCommandHandler>
+  let getMetiersFavorisOrientationQueryHandler: StubbedClass<GetMetiersFavorisOrientationQueryHandler>
+  let retirerMetierFavoriOrientationCommandHandler: StubbedClass<RetirerMetierFavoriOrientationCommandHandler>
 
   let jwtService: StubbedClass<JwtService>
   let dateService: StubbedClass<DateService>
@@ -160,6 +164,12 @@ describe('JeunesController', () => {
     )
     deciderPropositionOrientationCommandHandler = app.get(
       DeciderPropositionOrientationCommandHandler
+    )
+    getMetiersFavorisOrientationQueryHandler = app.get(
+      GetMetiersFavorisOrientationQueryHandler
+    )
+    retirerMetierFavoriOrientationCommandHandler = app.get(
+      RetirerMetierFavoriOrientationCommandHandler
     )
 
     jwtService = app.get(JwtService)
@@ -1833,7 +1843,7 @@ describe('JeunesController', () => {
     beforeEach(() => {
       deciderPropositionOrientationCommandHandler.execute.reset()
       deciderPropositionOrientationCommandHandler.execute.resolves(
-        emptySuccess()
+        success({ resultat: null })
       )
     })
 
@@ -1844,7 +1854,8 @@ describe('JeunesController', () => {
         .set('authorization', unHeaderAuthorization())
         .send({ decision: 'AIME' })
         // Then
-        .expect(HttpStatus.NO_CONTENT)
+        .expect(HttpStatus.OK)
+        .expect({ resultat: null })
 
       expect(
         deciderPropositionOrientationCommandHandler.execute
@@ -1921,5 +1932,64 @@ describe('JeunesController', () => {
     })
 
     ensureUserAuthenticationFailsIfInvalid('put', route)
+  })
+
+  describe('GET /jeunes/:idJeune/orientation/favoris', () => {
+    const route = '/jeunes/id-jeune/orientation/favoris'
+
+    beforeEach(() => {
+      getMetiersFavorisOrientationQueryHandler.execute.reset()
+      getMetiersFavorisOrientationQueryHandler.execute.resolves({
+        metiers: []
+      })
+    })
+
+    it('renvoie les métiers favoris', async () => {
+      // When
+      await request(app.getHttpServer())
+        .get(route)
+        .set('authorization', unHeaderAuthorization())
+        // Then
+        .expect(HttpStatus.OK)
+        .expect({ metiers: [] })
+
+      expect(
+        getMetiersFavorisOrientationQueryHandler.execute
+      ).to.have.been.calledOnceWithExactly(
+        { idJeune: 'id-jeune' },
+        unUtilisateurDecode()
+      )
+    })
+
+    ensureUserAuthenticationFailsIfInvalid('get', route)
+  })
+
+  describe('DELETE /jeunes/:idJeune/orientation/favoris/:codeRome', () => {
+    const route = '/jeunes/id-jeune/orientation/favoris/D1102'
+
+    beforeEach(() => {
+      retirerMetierFavoriOrientationCommandHandler.execute.reset()
+      retirerMetierFavoriOrientationCommandHandler.execute.resolves(
+        emptySuccess()
+      )
+    })
+
+    it('retire le métier des favoris', async () => {
+      // When
+      await request(app.getHttpServer())
+        .delete(route)
+        .set('authorization', unHeaderAuthorization())
+        // Then
+        .expect(HttpStatus.NO_CONTENT)
+
+      expect(
+        retirerMetierFavoriOrientationCommandHandler.execute
+      ).to.have.been.calledOnceWithExactly(
+        { idJeune: 'id-jeune', codeRome: 'D1102' },
+        unUtilisateurDecode()
+      )
+    })
+
+    ensureUserAuthenticationFailsIfInvalid('delete', route)
   })
 })

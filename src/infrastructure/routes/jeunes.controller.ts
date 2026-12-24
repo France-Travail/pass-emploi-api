@@ -43,7 +43,13 @@ import { ChangerStatutTachePlanActionCommandHandler } from 'src/application/comm
 import { ReprendreCompteInviteCommandHandler } from 'src/application/commands/reprendre-compte-invite.command.handler'
 import { CreerExplorationOrientationCommandHandler } from 'src/application/commands/orientation/creer-exploration-orientation.command.handler'
 import { DeciderPropositionOrientationCommandHandler } from 'src/application/commands/orientation/decider-proposition-orientation.command.handler'
-import { ExplorationOrientationQueryModel } from 'src/application/queries/query-models/orientation.query-model'
+import { RetirerMetierFavoriOrientationCommandHandler } from 'src/application/commands/orientation/retirer-metier-favori-orientation.command.handler'
+import { GetMetiersFavorisOrientationQueryHandler } from 'src/application/queries/get-metiers-favoris-orientation.query.handler'
+import {
+  DecisionPropositionOrientationQueryModel,
+  ExplorationOrientationQueryModel,
+  MetiersFavorisOrientationQueryModel
+} from 'src/application/queries/query-models/orientation.query-model'
 import { SupprimerTachePlanActionCommandHandler } from 'src/application/commands/supprimer-tache-plan-action.command.handler'
 import {
   TransfererJeunesConseillerCommand,
@@ -143,7 +149,9 @@ export class JeunesController {
     private supprimerTachePlanActionCommandHandler: SupprimerTachePlanActionCommandHandler,
     private reprendreCompteInviteCommandHandler: ReprendreCompteInviteCommandHandler,
     private creerExplorationOrientationCommandHandler: CreerExplorationOrientationCommandHandler,
-    private deciderPropositionOrientationCommandHandler: DeciderPropositionOrientationCommandHandler
+    private deciderPropositionOrientationCommandHandler: DeciderPropositionOrientationCommandHandler,
+    private getMetiersFavorisOrientationQueryHandler: GetMetiersFavorisOrientationQueryHandler,
+    private retirerMetierFavoriOrientationCommandHandler: RetirerMetierFavoriOrientationCommandHandler
   ) {}
 
   @Get(':idJeune/comptage')
@@ -703,7 +711,7 @@ export class JeunesController {
   }
 
   @Post(':idJeune/orientation/explorations')
-  @UserJourney('orientation')
+  @UserJourney('orientation_explorations')
   @ApiOperation({
     summary:
       "Propose des métiers à explorer selon les centres d'intérêt choisis",
@@ -726,22 +734,63 @@ export class JeunesController {
   @Put(
     ':idJeune/orientation/explorations/:idExploration/propositions/:idProposition'
   )
-  @HttpCode(HttpStatus.NO_CONTENT)
-  @UserJourney('orientation')
+  @UserJourney('orientation_decision')
   @ApiOperation({
     summary: 'Enregistre la décision du jeune sur un métier proposé',
-    description: 'Autorisé pour un bénéficiaire, invité compris'
+    description:
+      "Autorisé pour un bénéficiaire, invité compris. Renvoie les métiers retenus quand la décision termine l'exploration"
   })
+  @ApiResponse({ type: DecisionPropositionOrientationQueryModel })
   async deciderPropositionOrientation(
     @Param('idJeune') idJeune: string,
     @Param('idExploration', new ParseUUIDPipe()) idExploration: string,
     @Param('idProposition', new ParseUUIDPipe()) idProposition: string,
     @Body() payload: DeciderPropositionOrientationPayload,
     @Utilisateur() utilisateur: Authentification.Utilisateur
-  ): Promise<void> {
+  ): Promise<DecisionPropositionOrientationQueryModel> {
     const result =
       await this.deciderPropositionOrientationCommandHandler.execute(
         { idJeune, idExploration, idProposition, decision: payload.decision },
+        utilisateur
+      )
+
+    return handleResult(result)
+  }
+
+  @Get(':idJeune/orientation/favoris')
+  @UserJourney('orientation_favoris_recuperer')
+  @ApiOperation({
+    summary: 'Récupère les métiers favoris du jeune',
+    description:
+      "Autorisé pour un bénéficiaire, invité compris. Ce sont les métiers retenus à la fin de la dernière exploration terminée, moins ceux retirés, dans l'ordre des cartes"
+  })
+  @ApiResponse({ type: MetiersFavorisOrientationQueryModel })
+  async getMetiersFavorisOrientation(
+    @Param('idJeune') idJeune: string,
+    @Utilisateur() utilisateur: Authentification.Utilisateur
+  ): Promise<MetiersFavorisOrientationQueryModel> {
+    return this.getMetiersFavorisOrientationQueryHandler.execute(
+      { idJeune },
+      utilisateur
+    )
+  }
+
+  @Delete(':idJeune/orientation/favoris/:codeRome')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @UserJourney('orientation_favoris_retirer')
+  @ApiOperation({
+    summary: 'Retire un métier des favoris du jeune',
+    description:
+      "Autorisé pour un bénéficiaire, invité compris. Sans effet si le métier n'est pas dans ses favoris"
+  })
+  async retirerMetierFavoriOrientation(
+    @Param('idJeune') idJeune: string,
+    @Param('codeRome') codeRome: string,
+    @Utilisateur() utilisateur: Authentification.Utilisateur
+  ): Promise<void> {
+    const result =
+      await this.retirerMetierFavoriOrientationCommandHandler.execute(
+        { idJeune, codeRome },
         utilisateur
       )
 

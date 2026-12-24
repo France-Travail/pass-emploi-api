@@ -18,6 +18,29 @@ import { expect, sinon, StubbedClass, stubClass } from '../../utils'
 describe('Exploration', () => {
   const maintenant = DateTime.fromISO('2026-12-22T10:00:00Z')
 
+  function uneExplorationDe(
+    decisions: Array<Exploration.Decision | undefined>
+  ): Exploration {
+    return {
+      id: 'exploration-1',
+      idJeune: 'jeune-1',
+      profil: unProfilInvite(),
+      versionAlgo: 'v0',
+      nbCandidates: decisions.length,
+      entrees: { codesCentreInteret: ['27', '14', '17'] },
+      dateCreation: maintenant.minus({ minutes: 5 }),
+      propositions: decisions.map((decision, index) => ({
+        id: `proposition-${index + 1}`,
+        ordre: index + 1,
+        codeRome: `A${String(index).padStart(4, '0')}`,
+        dateMajFiche: maintenant.minus({ days: 1 }),
+        raisons: ['27'],
+        decision,
+        dateDecision: decision ? maintenant.minus({ minutes: 1 }) : undefined
+      }))
+    }
+  }
+
   describe('validerEntrees', () => {
     it("accepte au moins 3 centres d'intérêt distincts et connus", () => {
       expect(
@@ -157,10 +180,115 @@ describe('Exploration', () => {
     })
   })
 
+  describe('estTerminee', () => {
+    it("n'est pas terminée tant qu'une proposition n'a pas de décision", () => {
+      // Given
+      const exploration = uneExplorationDe([
+        Exploration.Decision.AIME,
+        undefined
+      ])
+
+      // When
+      const terminee = Exploration.estTerminee(exploration)
+
+      // Then
+      expect(terminee).to.be.false()
+    })
+
+    it('est terminée quand toutes les propositions ont une décision', () => {
+      // Given
+      const exploration = uneExplorationDe([
+        Exploration.Decision.AIME,
+        Exploration.Decision.PASSE
+      ])
+
+      // When
+      const terminee = Exploration.estTerminee(exploration)
+
+      // Then
+      expect(terminee).to.be.true()
+    })
+
+    it('est terminée quand elle ne propose rien', () => {
+      // When
+      const terminee = Exploration.estTerminee(uneExplorationDe([]))
+
+      // Then
+      expect(terminee).to.be.true()
+    })
+  })
+
+  describe('cloturer', () => {
+    it('pose le résultat et la date de favori sur les seules propositions retenues', () => {
+      // Given
+      const exploration = uneExplorationDe([
+        Exploration.Decision.AIME,
+        Exploration.Decision.PASSE,
+        Exploration.Decision.AIME
+      ])
+      const retenues = [
+        exploration.propositions[0],
+        exploration.propositions[2]
+      ]
+
+      // When
+      const cloturee = Exploration.cloturer(exploration, retenues, maintenant)
+
+      // Then
+      expect(cloturee).to.deep.equal({
+        ...exploration,
+        resultat: {
+          idsPropositions: ['proposition-1', 'proposition-3'],
+          date: maintenant
+        },
+        propositions: [
+          { ...exploration.propositions[0], dateFavori: maintenant },
+          exploration.propositions[1],
+          { ...exploration.propositions[2], dateFavori: maintenant }
+        ]
+      })
+    })
+
+    it("pose un résultat vide quand rien n'est retenu", () => {
+      // Given
+      const exploration = uneExplorationDe([Exploration.Decision.PASSE])
+
+      // When
+      const cloturee = Exploration.cloturer(exploration, [], maintenant)
+
+      // Then
+      expect(cloturee).to.deep.equal({
+        ...exploration,
+        resultat: { idsPropositions: [], date: maintenant }
+      })
+    })
+
+    it('renvoie telle quelle une exploration déjà clôturée', () => {
+      // Given
+      const exploration: Exploration = {
+        ...uneExplorationDe([Exploration.Decision.AIME]),
+        resultat: {
+          idsPropositions: ['proposition-1'],
+          date: maintenant.minus({ minutes: 1 })
+        }
+      }
+
+      // When
+      const cloturee = Exploration.cloturer(exploration, [], maintenant)
+
+      // Then
+      expect(cloturee).to.equal(exploration)
+    })
+  })
+
   describe('Factory', () => {
     let idService: StubbedClass<IdService>
     let dateService: StubbedClass<DateService>
-    let algo: { version: string; proposer: sinon.SinonStub }
+    let algo: {
+      version: string
+      proposer: sinon.SinonStub
+      retenir: sinon.SinonStub
+    }
     let factory: Exploration.Factory
 
     beforeEach(() => {
@@ -174,7 +302,7 @@ describe('Exploration', () => {
         .returns('proposition-2')
       dateService = stubClass(DateService)
       dateService.now.returns(maintenant)
-      algo = { version: 'v0', proposer: sinon.stub() }
+      algo = { version: 'v0', proposer: sinon.stub(), retenir: sinon.stub() }
       factory = new Exploration.Factory(
         idService,
         dateService,

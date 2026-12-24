@@ -14,6 +14,7 @@ import { DateService } from '../../utils/date-service'
 import { IdService } from '../../utils/id-service'
 import { Profil } from '../profil'
 import { AlgoOrientation, AlgoOrientationToken } from './algo-orientation'
+import { DecisionOrientation } from './decision-orientation'
 import { CODES_CENTRES_INTERET_DES_PASTILLES } from './pastilles'
 import { ReferentielRome } from './referentiel-rome'
 
@@ -28,15 +29,14 @@ export interface Exploration {
   entrees: Exploration.Entrees
   dateCreation: DateTime
   propositions: Exploration.Proposition[]
+  resultat?: Exploration.Resultat
 }
 
 export namespace Exploration {
   export const NB_MIN_CENTRES_INTERET = 3
 
-  export enum Decision {
-    AIME = 'AIME',
-    PASSE = 'PASSE'
-  }
+  export const Decision = DecisionOrientation
+  export type Decision = DecisionOrientation
 
   export interface Entrees {
     codesCentreInteret: string[]
@@ -50,6 +50,12 @@ export namespace Exploration {
     raisons: string[]
     decision?: Decision
     dateDecision?: DateTime
+    dateFavori?: DateTime
+  }
+
+  export interface Resultat {
+    idsPropositions: string[]
+    date: DateTime
   }
 
   export interface Repository {
@@ -61,6 +67,8 @@ export namespace Exploration {
     ): Promise<Exploration | undefined>
 
     sauvegarderDecision(proposition: Proposition): Promise<void>
+
+    sauvegarderResultat(exploration: Exploration): Promise<boolean>
 
     rattacherAuJeune(idInvite: string, idJeune: string): Promise<void>
   }
@@ -105,6 +113,31 @@ export namespace Exploration {
     if (proposition.decision === decision) return success(proposition)
 
     return success({ ...proposition, decision, dateDecision: maintenant })
+  }
+
+  export function estTerminee(exploration: Exploration): boolean {
+    return exploration.propositions.every(
+      ({ decision }) => decision !== undefined
+    )
+  }
+
+  export function cloturer(
+    exploration: Exploration,
+    retenues: Proposition[],
+    maintenant: DateTime
+  ): Exploration {
+    if (exploration.resultat) return exploration
+
+    const idsRetenues = retenues.map(({ id }) => id)
+    return {
+      ...exploration,
+      resultat: { idsPropositions: idsRetenues, date: maintenant },
+      propositions: exploration.propositions.map(proposition =>
+        idsRetenues.includes(proposition.id)
+          ? { ...proposition, dateFavori: maintenant }
+          : proposition
+      )
+    }
   }
 
   @Injectable()

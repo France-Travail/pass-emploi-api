@@ -37,6 +37,9 @@ export class OrientationPropositionDto extends Model {
 
   @Column({ field: 'date_decision', type: DataType.DATE })
   dateDecision: Date | null
+
+  @Column({ field: 'date_favori', type: DataType.DATE })
+  dateFavori: Date | null
 }
 
 @Table({ timestamps: false, tableName: 'orientation_proposition' })

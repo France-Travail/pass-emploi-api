@@ -46,6 +46,20 @@ export function toExplorationOrientationQueryModel(
   }
 }
 
+export function toMetiersOrientationQueryModel(
+  propositions: Exploration.Proposition[],
+  fiches: ReferentielRome.FicheMetier[]
+): PropositionOrientationQueryModel[] {
+  const fichesParCodeRome = new Map(
+    fiches.map(fiche => [fiche.codeRome, fiche])
+  )
+
+  return propositions.flatMap(proposition => {
+    const fiche = fichesParCodeRome.get(proposition.codeRome)
+    return fiche ? [toPropositionQueryModel(proposition, fiche)] : []
+  })
+}
+
 function toPropositionQueryModel(
   proposition: Exploration.Proposition,
   fiche: ReferentielRome.FicheMetier
