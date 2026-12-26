@@ -1,11 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common'
 import { Command } from 'src/building-blocks/types/command'
 import { CommandHandler } from 'src/building-blocks/types/command-handler'
+import { GetEvenementsEnConflitQueryGetter } from 'src/application/queries/query-getters/get-evenements-en-conflit.query.getter.db'
 import {
-  emptySuccess,
-  isFailure,
-  Result
-} from 'src/building-blocks/types/result'
+  ConflitInscriptionQueryModel,
+  EvenementEnConflitQueryModel,
+  ResultatInscriptionsSessionQueryModel
+} from 'src/application/queries/query-models/evenement-en-conflit.query-model'
+import { isFailure, Result, success } from 'src/building-blocks/types/result'
 import { Authentification } from 'src/domain/authentification'
 import { Profil, TOUT_MILO } from 'src/domain/profil'
 import { Conseiller } from 'src/domain/milo/conseiller'
@@ -35,7 +37,7 @@ export interface UpdateSessionMiloCommand extends Command {
 @Injectable()
 export class UpdateSessionMiloCommandHandler extends CommandHandler<
   UpdateSessionMiloCommand,
-  void
+  ResultatInscriptionsSessionQueryModel
 > {
   readonly profilsAutorises = TOUT_MILO
 
@@ -50,7 +52,8 @@ export class UpdateSessionMiloCommandHandler extends CommandHandler<
     private dateService: DateService,
     private conseillerAuthorizer: ConseillerAuthorizer,
     private notificationService: Notification.Service,
-    private evenementService: EvenementService
+    private evenementService: EvenementService,
+    private getEvenementsEnConflitQueryGetter: GetEvenementsEnConflitQueryGetter
   ) {
     super('UpdateSessionMiloCommandHandler')
   }
@@ -58,7 +61,7 @@ export class UpdateSessionMiloCommandHandler extends CommandHandler<
   async handle(
     command: UpdateSessionMiloCommand,
     utilisateur: Authentification.Utilisateur
-  ): Promise<Result> {
+  ): Promise<Result<ResultatInscriptionsSessionQueryModel>> {
     const conseillerMiloResult = await this.conseillerMiloRepository.get(
       command.idConseiller
     )
@@ -90,9 +93,23 @@ export class UpdateSessionMiloCommandHandler extends CommandHandler<
       }
     )
 
+    const inscriptions = command.inscriptions ?? []
+    const conflits = await this.getEvenementsEnConflitQueryGetter.handle({
+      idsJeunes: SessionMilo.idsJeunesAInscrire(session, inscriptions),
+      debut: session.debut,
+      idEvenementExclu: session.id,
+      typeUtilisateur: Authentification.Type.CONSEILLER,
+      tokenMilo: idpToken
+    })
+    const inscriptionsSansConflit = inscriptions.filter(
+      ({ idJeune, statut }) =>
+        statut !== SessionMilo.Modification.StatutInscription.INSCRIT ||
+        !conflits.has(idJeune)
+    )
+
     const resultInscriptions = SessionMilo.extraireInscriptionsATraiter(
       session,
-      command.inscriptions ?? []
+      inscriptionsSansConflit
     )
     if (isFailure(resultInscriptions)) {
       return resultInscriptions
@@ -150,7 +167,25 @@ export class UpdateSessionMiloCommandHandler extends CommandHandler<
       )
     }
 
-    return emptySuccess()
+    return success({ conflits: await this.decrireConflits(conflits) })
+  }
+
+  private async decrireConflits(
+    conflits: Map<string, EvenementEnConflitQueryModel[]>
+  ): Promise<ConflitInscriptionQueryModel[]> {
+    if (!conflits.size) return []
+    const jeunes = await this.jeuneRepository.findAll([...conflits.keys()])
+    return [...conflits].map(([idJeune, evenements]) => {
+      const jeune = jeunes.find(({ id }) => id === idJeune)
+      return {
+        jeune: {
+          id: idJeune,
+          nom: jeune?.lastName ?? '',
+          prenom: jeune?.firstName ?? ''
+        },
+        evenements
+      }
+    })
   }
 
   async authorize(

@@ -4,7 +4,10 @@ import { SinonSandbox } from 'sinon'
 import AutoinscrireBeneficiaireSessionMiloCommandHandler, {
   AutoinscrireBeneficiaireSessionMiloCommand
 } from 'src/application/commands/milo/autoinscrire-beneficiaire-session-milo.command.handler'
+import { GetEvenementsEnConflitQueryGetter } from 'src/application/queries/query-getters/get-evenements-en-conflit.query.getter.db'
+import { TypeEvenementEnConflit } from 'src/application/queries/query-models/evenement-en-conflit.query-model'
 import {
+  ConflitHoraireError,
   DroitsInsuffisants,
   NombrePlacesInsuffisantError,
   NonTraitableError,
@@ -43,6 +46,7 @@ describe('AutoinscrireBeneficiaireSessionMiloCommandHandler', () => {
   let notificationService: StubbedClass<Notification.Service>
   let evenementService: StubbedClass<EvenementService>
   let dateService: StubbedClass<DateService>
+  let getEvenementsEnConflitQueryGetter: StubbedClass<GetEvenementsEnConflitQueryGetter>
   let commandHandler: AutoinscrireBeneficiaireSessionMiloCommandHandler
 
   const beneficiaireMilo: JeuneMilo = {
@@ -71,6 +75,10 @@ describe('AutoinscrireBeneficiaireSessionMiloCommandHandler', () => {
     evenementService = stubClass(EvenementService)
     dateService = stubClass(DateService)
     dateService.now.returns(DateTime.fromISO('2020-04-05T10:00:00.000Z'))
+    getEvenementsEnConflitQueryGetter = stubClass(
+      GetEvenementsEnConflitQueryGetter
+    )
+    getEvenementsEnConflitQueryGetter.handle.resolves(new Map())
     commandHandler = new AutoinscrireBeneficiaireSessionMiloCommandHandler(
       beneficiaireMiloRepository,
       authentificationRepository,
@@ -79,7 +87,8 @@ describe('AutoinscrireBeneficiaireSessionMiloCommandHandler', () => {
       chatCryptoService,
       notificationService,
       evenementService,
-      dateService
+      dateService,
+      getEvenementsEnConflitQueryGetter
     )
   })
 
@@ -246,6 +255,66 @@ describe('AutoinscrireBeneficiaireSessionMiloCommandHandler', () => {
       expect((result as Failure).error).to.be.an.instanceOf(
         NombrePlacesInsuffisantError
       )
+    })
+
+    describe('quand le bénéficiaire a déjà un événement sur le créneau', () => {
+      const evenementEnConflit = {
+        id: 'id-rdv',
+        titre: 'Atelier CV',
+        type: TypeEvenementEnConflit.RENDEZ_VOUS,
+        dateHeureDebut: '2020-04-06T14:00:00.000Z',
+        dateHeureFin: '2020-04-06T16:00:00.000Z'
+      }
+
+      beforeEach(() => {
+        getEvenementsEnConflitQueryGetter.handle.resolves(
+          new Map([[beneficiaireMilo.id, [evenementEnConflit]]])
+        )
+      })
+
+      it('refuse l’inscription en indiquant l’événement en conflit', async () => {
+        // When
+        const result = await commandHandler.handle(
+          command,
+          utilisateurBeneficiaire,
+          beneficiaireMilo
+        )
+
+        // Then
+        expect(
+          getEvenementsEnConflitQueryGetter.handle
+        ).to.have.been.calledOnceWithExactly({
+          idsJeunes: [beneficiaireMilo.id],
+          debut: session.debut,
+          idEvenementExclu: 'id-session',
+          typeUtilisateur: Authentification.Type.JEUNE,
+          tokenMilo: 'token-beneficiaire-milo'
+        })
+        expect(isFailure(result)).to.be.true()
+        const erreur = (result as Failure).error as ConflitHoraireError
+        expect(erreur).to.be.an.instanceOf(ConflitHoraireError)
+        expect(erreur.evenement).to.deep.equal(evenementEnConflit)
+      })
+
+      it('n’inscrit pas le bénéficiaire et ne prévient personne', async () => {
+        // When
+        await commandHandler.handle(
+          command,
+          utilisateurBeneficiaire,
+          beneficiaireMilo
+        )
+
+        // Then
+        expect(
+          sessionMiloRepository.inscrireBeneficiaire
+        ).not.to.have.been.called()
+        expect(
+          chatRepository.envoyerMessageIndividuel
+        ).not.to.have.been.called()
+        expect(
+          notificationService.notifierAutoinscriptionSession
+        ).not.to.have.been.called()
+      })
     })
 
     it('vérifie que la conversation existe', async () => {

@@ -5,7 +5,7 @@ import { emptySuccess, success } from 'src/building-blocks/types/result'
 import { Authentification } from 'src/domain/authentification'
 import { EvenementService } from 'src/domain/evenement'
 import { Conseiller } from 'src/domain/milo/conseiller'
-import { SessionMilo } from 'src/domain/milo/session.milo'
+import { InscriptionsATraiter, SessionMilo } from 'src/domain/milo/session.milo'
 import { Notification } from 'src/domain/notification/notification'
 import { OidcClient } from 'src/infrastructure/clients/oidc-client.db'
 import { DateService } from 'src/utils/date-service'
@@ -24,6 +24,8 @@ import {
   UpdateSessionMiloCommandHandler
 } from '../../../../src/application/commands/milo/update-session-milo.command.handler'
 import { Jeune } from '../../../../src/domain/jeune/jeune'
+import { GetEvenementsEnConflitQueryGetter } from '../../../../src/application/queries/query-getters/get-evenements-en-conflit.query.getter.db'
+import { TypeEvenementEnConflit } from '../../../../src/application/queries/query-models/evenement-en-conflit.query-model'
 import { MiloClient } from '../../../../src/infrastructure/clients/milo/milo-client'
 import { unJeune } from '../../../fixtures/jeune.fixture'
 import Utilisateur = Authentification.Utilisateur
@@ -110,6 +112,7 @@ describe('UpdateSessionMiloCommandHandler', () => {
   let conseillerAuthorizer: StubbedClass<ConseillerAuthorizer>
   let notificationService: StubbedClass<Notification.Service>
   let evenementService: StubbedClass<EvenementService>
+  let getEvenementsEnConflitQueryGetter: StubbedClass<GetEvenementsEnConflitQueryGetter>
 
   const utilisateur: Utilisateur = unUtilisateurConseiller()
 
@@ -125,6 +128,10 @@ describe('UpdateSessionMiloCommandHandler', () => {
     notificationService = stubClass(Notification.Service)
     evenementService = stubClass(EvenementService)
     oidcClient.exchangeToken.resolves('idpToken')
+    getEvenementsEnConflitQueryGetter = stubClass(
+      GetEvenementsEnConflitQueryGetter
+    )
+    getEvenementsEnConflitQueryGetter.handle.resolves(new Map())
 
     handler = new UpdateSessionMiloCommandHandler(
       conseillerMiloRepository,
@@ -134,7 +141,8 @@ describe('UpdateSessionMiloCommandHandler', () => {
       dateService,
       conseillerAuthorizer,
       notificationService,
-      evenementService
+      evenementService,
+      getEvenementsEnConflitQueryGetter
     )
   })
 
@@ -175,7 +183,7 @@ describe('UpdateSessionMiloCommandHandler', () => {
       const result = await handler.handle(commandInscription, utilisateur)
 
       // Then
-      expect(result).to.deep.equal(emptySuccess())
+      expect(result).to.deep.equal(success({ conflits: [] }))
       expect(
         notificationService.notifierInscriptionSession
       ).to.have.been.calledOnceWithExactly(
@@ -184,6 +192,107 @@ describe('UpdateSessionMiloCommandHandler', () => {
         session.debut,
         [jeune]
       )
+    })
+
+    describe('quand un jeune à inscrire a déjà un événement à la même heure', () => {
+      const conseiller = unConseillerMilo()
+      // id-hermione inscrite, id-ron refus tiers, id-harry refus jeune
+      const session = uneSessionMilo()
+      const evenementEnConflit = {
+        id: 'id-rdv',
+        titre: 'Atelier CV',
+        type: TypeEvenementEnConflit.RENDEZ_VOUS,
+        dateHeureDebut: session.debut.toISO()!,
+        dateHeureFin: session.debut.plus({ hours: 1 }).toISO()!
+      }
+      const commandInscription: UpdateSessionMiloCommand = {
+        idSession: session.id,
+        idConseiller: conseiller.id,
+        accessToken: 'token',
+        inscriptions: [
+          {
+            idJeune: 'id-hermione',
+            statut: SessionMilo.Modification.StatutInscription.INSCRIT
+          },
+          {
+            idJeune: 'id-ron',
+            statut: SessionMilo.Modification.StatutInscription.INSCRIT
+          },
+          {
+            idJeune: 'id-luna',
+            statut: SessionMilo.Modification.StatutInscription.INSCRIT
+          },
+          {
+            idJeune: 'id-neville',
+            statut: SessionMilo.Modification.StatutInscription.INSCRIT
+          }
+        ]
+      }
+
+      beforeEach(() => {
+        conseillerMiloRepository.get.resolves(success(conseiller))
+        sessionMiloRepository.getForConseiller.resolves(success(session))
+        sessionMiloRepository.save.resolves(emptySuccess())
+        jeuneRepository.findAll.resolves([])
+        jeuneRepository.findAll
+          .withArgs(['id-luna'])
+          .resolves([
+            unJeune({ id: 'id-luna', firstName: 'Luna', lastName: 'Lovegood' })
+          ])
+        getEvenementsEnConflitQueryGetter.handle.resolves(
+          new Map([['id-luna', [evenementEnConflit]]])
+        )
+      })
+
+      it('vérifie uniquement les jeunes inscrits ou réinscrits par la modification', async () => {
+        // When
+        await handler.handle(commandInscription, utilisateur)
+
+        // Then
+        expect(
+          getEvenementsEnConflitQueryGetter.handle
+        ).to.have.been.calledOnceWithExactly({
+          idsJeunes: ['id-ron', 'id-luna', 'id-neville'],
+          debut: session.debut,
+          idEvenementExclu: session.id,
+          typeUtilisateur: Authentification.Type.CONSEILLER,
+          tokenMilo: 'idpToken'
+        })
+      })
+
+      it('inscrit les autres jeunes sans le jeune en conflit', async () => {
+        // When
+        await handler.handle(commandInscription, utilisateur)
+
+        // Then
+        const inscriptionsATraiter: InscriptionsATraiter =
+          sessionMiloRepository.save.firstCall.args[1]
+        expect(inscriptionsATraiter.idsJeunesAInscrire).to.deep.equal([
+          'id-neville'
+        ])
+        expect(
+          inscriptionsATraiter.inscriptionsAModifier.map(
+            ({ idJeune }) => idJeune
+          )
+        ).to.deep.equal(['id-ron'])
+      })
+
+      it('renvoie le jeune en conflit avec ses nom, prénom et l’événement concerné', async () => {
+        // When
+        const result = await handler.handle(commandInscription, utilisateur)
+
+        // Then
+        expect(result).to.deep.equal(
+          success({
+            conflits: [
+              {
+                jeune: { id: 'id-luna', nom: 'Lovegood', prenom: 'Luna' },
+                evenements: [evenementEnConflit]
+              }
+            ]
+          })
+        )
+      })
     })
   })
 })

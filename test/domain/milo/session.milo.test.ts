@@ -455,6 +455,50 @@ describe('SessionMilo', () => {
     })
   })
 
+  describe('idsJeunesAInscrire', () => {
+    it('renvoie les jeunes inscrits ou réinscrits par la modification, hors déjà inscrits ou présents', () => {
+      // Given
+      const session = uneSessionMilo({
+        inscriptions: [
+          {
+            idJeune: 'deja-inscrit',
+            idInscription: '1',
+            nom: 'N',
+            prenom: 'P',
+            statut: SessionMilo.Inscription.Statut.INSCRIT
+          },
+          {
+            idJeune: 'present',
+            idInscription: '2',
+            nom: 'N',
+            prenom: 'P',
+            statut: SessionMilo.Inscription.Statut.PRESENT
+          },
+          {
+            idJeune: 'refus',
+            idInscription: '3',
+            nom: 'N',
+            prenom: 'P',
+            statut: SessionMilo.Inscription.Statut.REFUS_JEUNE
+          }
+        ]
+      })
+      const { INSCRIT, DESINSCRIT } = SessionMilo.Modification.StatutInscription
+
+      // When
+      const ids = SessionMilo.idsJeunesAInscrire(session, [
+        { idJeune: 'deja-inscrit', statut: INSCRIT },
+        { idJeune: 'present', statut: INSCRIT },
+        { idJeune: 'refus', statut: INSCRIT },
+        { idJeune: 'nouveau', statut: INSCRIT },
+        { idJeune: 'autre', statut: DESINSCRIT }
+      ])
+
+      // Then
+      expect(ids).to.deep.equal(['refus', 'nouveau'])
+    })
+  })
+
   describe('extraireInscriptionsATraiter', () => {
     it('ignore les jeunes renvoyés au statut PRESENT et traite les autres', () => {
       // Given
